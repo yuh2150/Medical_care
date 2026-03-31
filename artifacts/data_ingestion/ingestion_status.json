@@ -1,0 +1,9 @@
+{
+    "dataset_name": "kmader/skin-cancer-mnist-ham10000",
+    "zip_file": "artifacts/data_ingestion/skin_cancer_mnist_ham10000.zip",
+    "extract_dir": "artifacts/data_ingestion/raw",
+    "image_count_part_1": 5000,
+    "image_count_part_2": 5015,
+    "missing_items": [],
+    "is_valid": true
+}
