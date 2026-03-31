@@ -212,3 +212,8 @@ temp/
 actions-runner/
 *.db
 trash/
+
+
+artifacts/data_ingestion/
+*.jpg
+*.png

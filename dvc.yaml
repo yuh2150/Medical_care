@@ -1,0 +1,50 @@
+stages:
+  ingest_to_raw:
+    cmd: python -m src.data.ingestion.batch_ingest --config configs/data/ingestion.yaml
+    deps:
+      - configs/data/ingestion.yaml
+      - src/data/ingestion
+      - data/external
+    outs:
+      - data/raw
+
+  preprocess:
+    cmd: python -m src.data.preprocessing.run_preprocessing --config configs/data/preprocessing.yaml
+    deps:
+      - configs/data/preprocessing.yaml
+      - src/data/preprocessing
+      - data/raw
+    outs:
+      - data/interim
+
+  featurize:
+    cmd: python -m src.data.feature_engineering.build_features --config configs/data/feature_engineering.yaml
+    deps:
+      - configs/data/feature_engineering.yaml
+      - src/data/feature_engineering
+      - data/interim
+    outs:
+      - data/features
+
+  train_vit:
+    cmd: python -m src.models.vit_classifier.train --config configs/training/vit_train.yaml
+    deps:
+      - configs/training/vit_train.yaml
+      - src/models/base
+      - src/models/vit_classifier
+      - src/mlflow_utils
+      - data/features
+    outs:
+      - models/checkpoints/vit
+    metrics:
+      - artifacts/metrics/vit_metrics.json
+
+  evaluate_vit:
+    cmd: python -m src.models.vit_classifier.evaluate --config configs/training/vit_train.yaml
+    deps:
+      - configs/training/vit_train.yaml
+      - src/models/vit_classifier/evaluate.py
+      - data/features
+      - models/checkpoints/vit
+    metrics:
+      - artifacts/metrics/vit_eval.json

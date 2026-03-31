@@ -1,0 +1,121 @@
+"""OpenTelemetry tracing with OTLP export and decorators for manual spans."""
+
+import inspect
+import logging
+from functools import wraps
+from typing import Any, Callable, Dict, Optional
+
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.instrumentation.logging import LoggingInstrumentor
+from opentelemetry.instrumentation.requests import RequestsInstrumentor
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter
+from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
+from opentelemetry.trace import Status, StatusCode
+
+from .config import ObservabilitySettings
+
+logger = logging.getLogger(__name__)
+_settings = ObservabilitySettings()
+
+
+def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvider:
+    """Configure OTEL tracer with OTLP exporter and sane fallbacks."""
+
+    global _settings
+    _settings = settings or ObservabilitySettings()
+
+    resource = Resource.create(
+        {
+            "service.name": _settings.service_name,
+            "deployment.environment": _settings.environment,
+        }
+    )
+
+    provider = TracerProvider(
+        resource=resource,
+        sampler=ParentBased(TraceIdRatioBased(_settings.trace_sample_ratio)),
+    )
+
+    if not _settings.tracing_enabled:
+        trace.set_tracer_provider(provider)
+        logger.info("Tracing disabled by configuration")
+        return provider
+
+    try:
+        exporter = OTLPSpanExporter(
+            endpoint=_settings.otlp_endpoint,
+            insecure=_settings.otlp_insecure,
+        )
+        provider.add_span_processor(BatchSpanProcessor(exporter))
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("OTLP exporter unavailable, falling back to console exporter: %s", exc)
+        provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
+
+    trace.set_tracer_provider(provider)
+
+    # Auto-instrument common libraries
+    LoggingInstrumentor().instrument(set_logging_format=False)
+    RequestsInstrumentor().instrument()
+
+    return provider
+
+
+def instrument_fastapi_app(app, tracer_provider: Optional[TracerProvider] = None, settings: Optional[ObservabilitySettings] = None):
+    """Attach FastAPI instrumentation and propagate settings."""
+
+    settings = settings or _settings or ObservabilitySettings()
+    provider = tracer_provider or trace.get_tracer_provider()
+    try:
+        FastAPIInstrumentor.instrument_app(
+            app,
+            tracer_provider=provider,
+            excluded_urls=settings.metrics_path,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Failed to instrument FastAPI app: %s", exc)
+
+
+def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[str, Any]] = None):
+    """Decorator for manual tracing of sync/async functions."""
+
+    attributes = attributes or {}
+
+    def decorator(fn: Callable):
+        tracer = trace.get_tracer(_settings.service_name)
+        name = span_name or fn.__name__
+
+        if inspect.iscoroutinefunction(fn):
+            @wraps(fn)
+            async def async_wrapper(*args, **kwargs):
+                with tracer.start_as_current_span(name) as span:
+                    for key, value in attributes.items():
+                        span.set_attribute(key, value)
+                    try:
+                        result = await fn(*args, **kwargs)
+                        return result
+                    except Exception as exc:  # noqa: BLE001
+                        span.record_exception(exc)
+                        span.set_status(Status(StatusCode.ERROR, str(exc)))
+                        raise
+
+            return async_wrapper
+
+        @wraps(fn)
+        def sync_wrapper(*args, **kwargs):
+            with tracer.start_as_current_span(name) as span:
+                for key, value in attributes.items():
+                    span.set_attribute(key, value)
+                try:
+                    return fn(*args, **kwargs)
+                except Exception as exc:  # noqa: BLE001
+                    span.record_exception(exc)
+                    span.set_status(Status(StatusCode.ERROR, str(exc)))
+                    raise
+
+        return sync_wrapper
+
+    return decorator

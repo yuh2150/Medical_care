@@ -1,0 +1,19 @@
+# Ignore typical non-data artifacts for DVC tracking
+
+# Git metadata
+.git/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# IDE
+.vscode/
+.idea/
+
+# Datasets or artifacts you explicitly do NOT want DVC to track
+notebooks/
+reports/
+artifacts/reports/
