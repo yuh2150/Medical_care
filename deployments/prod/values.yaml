@@ -1,0 +1,20 @@
+image:
+  repository: ghcr.io/owner/medical_care
+  tag: prod-latest
+
+service:
+  port: 8000
+
+env:
+  MODEL_URI: "models:/ham10000-vit/Production"
+  MODEL_NAME: "ham10000-vit"
+  SERVICE_NAME: "medicalcare-fastapi"
+  ENVIRONMENT: "prod"
+  OTEL_TRACING_ENABLED: "true"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
+  OTEL_EXPORTER_OTLP_INSECURE: "true"
+  METRICS_ENABLED: "true"
+  METRICS_PATH: "/metrics"
+  PROMETHEUS_PUSHGATEWAY_URL: "http://pushgateway:9091"
+  PROMETHEUS_PUSHGATEWAY_JOB: "medicalcare-fastapi"
+  LOG_LEVEL: "INFO"
