@@ -1,6 +1,7 @@
 import os
 import random
 import shutil
+import json
 from dataclasses import asdict
 from pathlib import Path
 from typing import List, Tuple
@@ -10,14 +11,44 @@ from PIL import Image
 
 from ..entity.artifact_entity import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
 from ..entity.config_entity import DataTransformationConfig
+from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
 logger = get_logger(__name__)
 
+# ImageNet normalization standard (used by models like ResNet, ViT)
+IMAGENET_MEAN = [0.485, 0.456, 0.406]
+IMAGENET_STD = [0.229, 0.224, 0.225]
+
 
 class DataTransformation:
     """Resize HAM10000 images and create stratified train/val/test splits on disk."""
+
+    # Augmentation configuration for training
+    TRAIN_AUGMENTATION_CONFIG = {
+        "horizontal_flip": {"enabled": True, "probability": 0.5},
+        "vertical_flip": {"enabled": True, "probability": 0.3},
+        "rotation": {"enabled": True, "degrees": 30},
+        "resized_crop": {"enabled": True, "scale": [0.95, 1.05]},
+        "color_jitter": {
+            "enabled": True,
+            "brightness": 0.1,
+            "contrast": 0.1,
+            "saturation": 0.05,
+        },
+        "random_erasing": {"enabled": True, "probability": 0.2, "scale": [0.02, 0.15]},
+    }
+
+    # Val/test has minimal transforms (resize + normalize only)
+    VAL_TEST_AUGMENTATION_CONFIG = {
+        "horizontal_flip": {"enabled": False},
+        "vertical_flip": {"enabled": False},
+        "rotation": {"enabled": False},
+        "resized_crop": {"enabled": False},
+        "color_jitter": {"enabled": False},
+        "random_erasing": {"enabled": False},
+    }
 
     def __init__(
         self,
@@ -32,7 +63,16 @@ class DataTransformation:
 
     @staticmethod
     def _load_metadata(path: str) -> pd.DataFrame:
-        return pd.read_csv(path)
+        df = pd.read_csv(path)
+        # Normalize metadata: strip whitespace, standardize dtypes
+        if "image_id" in df.columns:
+            df["image_id"] = df["image_id"].astype(str).str.strip()
+        if "dx" in df.columns:
+            df["dx"] = df["dx"].astype(str).str.strip().str.lower()
+        for col in df.columns:
+            if df[col].dtype == "object":
+                df[col] = df[col].astype(str).str.strip()
+        return df
 
     @staticmethod
     def _stratified_split(
@@ -89,67 +129,150 @@ class DataTransformation:
 
     @trace_function("run_data_transformation", attributes={"component": "data_transformation"})
     def initiate_data_transformation(self) -> DataTransformationArtifact:
-        if not self.validation_artifact.is_valid:
-            logger.warning(
-                "Skipping transformation because validation failed",
-                validation_report=self.validation_artifact.report_file_path,
+        mlflow = None
+        if self.config.enable_mlflow:
+            mlflow = setup_mlflow(
+                tracking_uri=self.config.mlflow_tracking_uri,
+                experiment_name=self.config.mlflow_experiment_name,
+                tags=self.config.mlflow_tags,
             )
 
-        df = self._load_metadata(self.validation_artifact.metadata_csv_path)
+        if mlflow is not None:
+            active_run = mlflow.active_run()
+            if active_run is None:
+                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-transformation")
+            else:
+                mlflow.start_run(
+                    run_name=self.config.mlflow_run_name or "data-transformation",
+                    nested=True,
+                )
 
-        train_df, val_df, test_df = self._stratified_split(
-            df,
-            label_col="dx",
-            train_ratio=self.config.train_ratio,
-            val_ratio=self.config.val_ratio,
-            seed=self.config.random_seed,
-        )
+        try:
+            if not self.validation_artifact.is_valid:
+                logger.warning(
+                    "Skipping transformation because validation failed",
+                    validation_report=self.validation_artifact.report_file_path,
+                )
 
-        logger.info(
-            "Split dataset",
-            train_rows=len(train_df),
-            val_rows=len(val_df),
-            test_rows=len(test_df),
-        )
+            df = self._load_metadata(self.validation_artifact.metadata_csv_path)
 
-        splits = {"train": train_df, "val": val_df, "test": test_df}
-        manifests = {}
-
-        for split_name, split_df in splits.items():
-            base_dir = self._prepare_split_dir(split_name)
-            records = []
-
-            for _, row in split_df.iterrows():
-                image_id = str(row["image_id"])
-                label = str(row["dx"])
-                src_path = self._find_image_path(image_id)
-
-                dst_dir = base_dir / label
-                dst_path = dst_dir / f"{image_id}.jpg"
-                self._save_image(src_path, dst_path, self.config.processed_image_size)
-
-                record = {**row.to_dict(), "image_path": str(dst_path)}
-                records.append(record)
-
-            manifest_df = pd.DataFrame.from_records(records)
-            manifest_path = base_dir / "manifest.csv"
-            manifest_df.to_csv(manifest_path, index=False)
-            manifests[split_name] = str(manifest_path)
+            train_df, val_df, test_df = self._stratified_split(
+                df,
+                label_col="dx",
+                train_ratio=self.config.train_ratio,
+                val_ratio=self.config.val_ratio,
+                seed=self.config.random_seed,
+            )
 
             logger.info(
-                "Wrote split",
-                split=split_name,
-                base_dir=str(base_dir),
-                manifest=str(manifest_path),
-                num_images=len(records),
+                "Split dataset",
+                train_rows=len(train_df),
+                val_rows=len(val_df),
+                test_rows=len(test_df),
             )
 
-        return DataTransformationArtifact(
-            train_dir=str(self._prepare_split_dir("train")),
-            val_dir=str(self._prepare_split_dir("val")),
-            test_dir=str(self._prepare_split_dir("test")),
-            train_manifest_path=manifests["train"],
-            val_manifest_path=manifests["val"],
-            test_manifest_path=manifests["test"],
-            message="HAM10000 data transformation completed.",
-        )
+            splits = {"train": train_df, "val": val_df, "test": test_df}
+            manifests = {}
+
+            for split_name, split_df in splits.items():
+                base_dir = self._prepare_split_dir(split_name)
+                records = []
+
+                for _, row in split_df.iterrows():
+                    image_id = str(row["image_id"])
+                    label = str(row["dx"])
+                    src_path = self._find_image_path(image_id)
+
+                    dst_dir = base_dir / label
+                    dst_path = dst_dir / f"{image_id}.jpg"
+                    self._save_image(src_path, dst_path, self.config.processed_image_size)
+
+                    record = {**row.to_dict(), "image_path": str(dst_path)}
+                    records.append(record)
+
+                manifest_df = pd.DataFrame.from_records(records)
+                manifest_path = base_dir / "manifest.csv"
+                manifest_df.to_csv(manifest_path, index=False)
+                manifests[split_name] = str(manifest_path)
+
+                logger.info(
+                    "Wrote split",
+                    split=split_name,
+                    base_dir=str(base_dir),
+                    manifest=str(manifest_path),
+                    num_images=len(records),
+                )
+
+            split_counts = {
+                "train": len(train_df),
+                "val": len(val_df),
+                "test": len(test_df),
+            }
+
+            # Export augmentation/normalization config for downstream training
+            transforms_config = {
+                "image_size": list(self.config.processed_image_size),
+                "normalization": {
+                    "type": "imagenet",
+                    "mean": IMAGENET_MEAN,
+                    "std": IMAGENET_STD,
+                },
+                "augmentation_by_split": {
+                    "train": self.TRAIN_AUGMENTATION_CONFIG,
+                    "val": self.VAL_TEST_AUGMENTATION_CONFIG,
+                    "test": self.VAL_TEST_AUGMENTATION_CONFIG,
+                },
+                "class_labels": sorted(df["dx"].unique().tolist()),
+            }
+
+            transforms_config_path = Path(self.config.root_dir) / "transforms_config.json"
+            with transforms_config_path.open("w", encoding="utf-8") as f:
+                json.dump(transforms_config, f, indent=4, ensure_ascii=False)
+
+            logger.info(
+                "Exported transforms config",
+                config_file=str(transforms_config_path),
+                augmentation_enabled_train=True,
+                augmentation_enabled_val_test=False,
+            )
+
+            if mlflow is not None:
+                log_params(
+                    mlflow,
+                    {
+                        "processed_image_size": list(self.config.processed_image_size),
+                        "train_ratio": self.config.train_ratio,
+                        "val_ratio": self.config.val_ratio,
+                        "random_seed": self.config.random_seed,
+                    },
+                )
+                log_metrics(
+                    mlflow,
+                    {
+                        "train_rows": float(split_counts["train"]),
+                        "val_rows": float(split_counts["val"]),
+                        "test_rows": float(split_counts["test"]),
+                    },
+                )
+                log_artifacts(
+                    mlflow,
+                    [
+                        str(transforms_config_path),
+                        manifests["train"],
+                        manifests["val"],
+                        manifests["test"],
+                    ],
+                )
+
+            return DataTransformationArtifact(
+                train_dir=str(self._prepare_split_dir("train")),
+                val_dir=str(self._prepare_split_dir("val")),
+                test_dir=str(self._prepare_split_dir("test")),
+                train_manifest_path=manifests["train"],
+                val_manifest_path=manifests["val"],
+                test_manifest_path=manifests["test"],
+                message="HAM10000 data transformation completed.",
+            )
+        finally:
+            if mlflow is not None:
+                mlflow.end_run()

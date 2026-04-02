@@ -10,6 +10,7 @@ from kaggle.api.kaggle_api_extended import KaggleApi
 
 from ..entity.config_entity import DataIngestionConfig
 from ..entity.artifact_entity import DataIngestionArtifact
+from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
@@ -193,6 +194,24 @@ class DataIngestion:
         4. Save status
         5. Return artifact
         """
+        mlflow = None
+        if self.config.enable_mlflow:
+            mlflow = setup_mlflow(
+                tracking_uri=self.config.mlflow_tracking_uri,
+                experiment_name=self.config.mlflow_experiment_name,
+                tags=self.config.mlflow_tags,
+            )
+
+        if mlflow is not None:
+            active_run = mlflow.active_run()
+            if active_run is None:
+                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-ingestion")
+            else:
+                mlflow.start_run(
+                    run_name=self.config.mlflow_run_name or "data-ingestion",
+                    nested=True,
+                )
+
         try:
             zip_file_path = self.download_file()
             extracted_dir = self.extract_zip_file()
@@ -214,9 +233,32 @@ class DataIngestion:
                 message="HAM10000 data ingestion completed successfully."
             )
 
+            if mlflow is not None:
+                log_params(
+                    mlflow,
+                    {
+                        "dataset_name": self.config.dataset_name,
+                        "local_data_file": self.config.local_data_file,
+                        "unzip_dir": self.config.unzip_dir,
+                    },
+                )
+                log_metrics(
+                    mlflow,
+                    {
+                        "image_count_part_1": float(status.get("image_count_part_1", 0)),
+                        "image_count_part_2": float(status.get("image_count_part_2", 0)),
+                        "missing_items_count": float(len(status.get("missing_items", []))),
+                        "is_valid": 1.0 if status.get("is_valid") else 0.0,
+                    },
+                )
+                log_artifacts(mlflow, [status_file])
+
             logger.info(f"Data ingestion artifact created: {artifact}")
             return artifact
 
         except Exception as e:
             logger.exception("Error during data ingestion")
             raise e
+        finally:
+            if mlflow is not None:
+                mlflow.end_run()
