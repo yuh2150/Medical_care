@@ -1,0 +1,360 @@
+{
+  "uid": "medicalcare-ml-system",
+  "title": "MedicalCare ML System",
+  "tags": ["mlops", "medicalcare"],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "10s",
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "query",
+        "datasource": "Prometheus",
+        "query": "label_values({__name__=~\".*_http_requests_total\"}, service)",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "includeAll": true,
+        "multi": true,
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Section 1 - System Health",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 0}
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP RPS",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 1},
+      "targets": [
+        {
+          "expr": "sum by (service, path, method) (rate({__name__=~\".*_http_requests_total\", service=~\"$service\"}[1m]))",
+          "legendFormat": "{{service}} {{method}} {{path}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP Error Rate",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 1},
+      "targets": [
+        {
+          "expr": "sum by (service) (rate({__name__=~\".*_http_request_errors_total\", service=~\"$service\"}[5m])) / clamp_min(sum by (service) (rate({__name__=~\".*_http_requests_total\", service=~\"$service\"}[5m])), 1)",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP Latency p50/p95/p99 (s)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 7},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, service) (rate({__name__=~\".*_http_request_latency_seconds_bucket\", service=~\"$service\"}[5m])))",
+          "legendFormat": "{{service}} p50"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, service) (rate({__name__=~\".*_http_request_latency_seconds_bucket\", service=~\"$service\"}[5m])))",
+          "legendFormat": "{{service}} p95"
+        },
+        {
+          "expr": "histogram_quantile(0.99, sum by (le, service) (rate({__name__=~\".*_http_request_latency_seconds_bucket\", service=~\"$service\"}[5m])))",
+          "legendFormat": "{{service}} p99"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Active Requests",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 6, "x": 12, "y": 7},
+      "targets": [
+        {
+          "expr": "sum by (service) ({__name__=~\".*_http_requests_in_flight\", service=~\"$service\"})",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Uptime (s)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 6, "x": 18, "y": 7},
+      "targets": [
+        {
+          "expr": "time() - max by (service) (process_start_time_seconds{service=~\"$service\"})",
+          "legendFormat": "{{service}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 2 - Resource Usage",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 13}
+    },
+    {
+      "type": "timeseries",
+      "title": "CPU Usage (cores)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 14},
+      "targets": [
+        {
+          "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{service=~\"$service\"}[5m]))",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory Usage (bytes)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 14},
+      "targets": [
+        {
+          "expr": "sum by (pod) (container_memory_usage_bytes{service=~\"$service\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk I/O (bytes/s)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 20},
+      "targets": [
+        {
+          "expr": "sum by (pod) (rate(container_fs_reads_bytes_total{service=~\"$service\"}[5m]))",
+          "legendFormat": "{{pod}} read"
+        },
+        {
+          "expr": "sum by (pod) (rate(container_fs_writes_bytes_total{service=~\"$service\"}[5m]))",
+          "legendFormat": "{{pod}} write"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "GPU Usage (%)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 20},
+      "targets": [
+        {
+          "expr": "avg by (pod) (nvidia_gpu_utilization{service=~\"$service\"})",
+          "legendFormat": "{{pod}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 3 - Inference Performance",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 26}
+    },
+    {
+      "type": "timeseries",
+      "title": "Inference Latency p95 (s)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 27},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, service, model_name, model_alias) (rate({__name__=~\".*_ml_inference_seconds_bucket\", status=\"success\", service=~\"$service\"}[5m])))",
+          "legendFormat": "{{service}} {{model_name}} {{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Inference Throughput (req/s)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 27},
+      "targets": [
+        {
+          "expr": "sum by (service, model_name, model_alias) (rate({__name__=~\".*_ml_inference_total\", status=\"success\", service=~\"$service\"}[1m]))",
+          "legendFormat": "{{service}} {{model_name}} {{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Inference Success vs Failed",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 33},
+      "targets": [
+        {
+          "expr": "sum by (service, model_name, model_alias) (rate({__name__=~\".*_ml_inference_total\", status=\"success\", service=~\"$service\"}[5m]))",
+          "legendFormat": "success {{model_alias}}"
+        },
+        {
+          "expr": "sum by (service, model_name, model_alias) (rate({__name__=~\".*_ml_inference_total\", status=\"failure\", service=~\"$service\"}[5m]))",
+          "legendFormat": "failure {{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Queue Length",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 33},
+      "targets": [
+        {
+          "expr": "sum by (queue) ({__name__=~\".*_ml_queue_length\", service=~\"$service\"})",
+          "legendFormat": "{{queue}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 4 - Model Performance",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 39}
+    },
+    {
+      "type": "timeseries",
+      "title": "Accuracy / F1 / Recall",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 40},
+      "targets": [
+        {
+          "expr": "max by (model_name, model_alias) ({__name__=~\".*_ml_model_accuracy\"})",
+          "legendFormat": "accuracy {{model_alias}}"
+        },
+        {
+          "expr": "max by (model_name, model_alias) ({__name__=~\".*_ml_model_f1\"})",
+          "legendFormat": "f1 {{model_alias}}"
+        },
+        {
+          "expr": "max by (model_name, model_alias) ({__name__=~\".*_ml_model_recall\"})",
+          "legendFormat": "recall {{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Confidence Distribution",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 40},
+      "targets": [
+        {
+          "expr": "sum by (le, model_name, model_alias) (rate({__name__=~\".*_ml_prediction_confidence_bucket\", service=~\"$service\"}[5m]))",
+          "legendFormat": "{{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Top-k Accuracy",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 46},
+      "targets": [
+        {
+          "expr": "max by (model_name, model_alias) ({__name__=~\".*_ml_model_topk_accuracy\"})",
+          "legendFormat": "topk {{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 5 - Data & Prediction Drift",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 52}
+    },
+    {
+      "type": "timeseries",
+      "title": "Prediction Drift Score",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 53},
+      "targets": [
+        {
+          "expr": "{__name__=~\".*_ml_prediction_drift_score\", service=~\"$service\"}",
+          "legendFormat": "{{service}} {{model_name}} {{method}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Data Drift Share",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 53},
+      "targets": [
+        {
+          "expr": "{__name__=~\".*_ml_data_drift_share\", service=~\"$service\"}",
+          "legendFormat": "{{service}} {{dataset}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Feature Distribution (proxy)",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 59},
+      "targets": [
+        {
+          "expr": "sum by (feature) (rate({__name__=~\".*_ml_feature_distribution\", service=~\"$service\"}[5m]))",
+          "legendFormat": "{{feature}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Class Distribution Shift",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 59},
+      "targets": [
+        {
+          "expr": "sum by (label, model_alias) (rate({__name__=~\".*_ml_prediction_total\", service=~\"$service\"}[5m]))",
+          "legendFormat": "{{model_alias}} {{label}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 6 - Prediction Distribution",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 65}
+    },
+    {
+      "type": "timeseries",
+      "title": "Top Predicted Classes",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 0, "y": 66},
+      "targets": [
+        {
+          "expr": "topk(10, sum by (label, model_alias) (rate({__name__=~\".*_ml_prediction_total\", service=~\"$service\"}[5m])))",
+          "legendFormat": "{{model_alias}} {{label}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Confidence Histogram",
+      "datasource": "Prometheus",
+      "gridPos": {"h": 6, "w": 12, "x": 12, "y": 66},
+      "targets": [
+        {
+          "expr": "sum by (le, model_alias) (rate({__name__=~\".*_ml_prediction_confidence_bucket\", service=~\"$service\"}[5m]))",
+          "legendFormat": "{{model_alias}}"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Section 7 - Explainability",
+      "gridPos": {"h": 1, "w": 24, "x": 0, "y": 72}
+    },
+    {
+      "type": "text",
+      "title": "Explainability Reports",
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 73},
+      "options": {
+        "content": "Explainability reports (SHAP, attention maps) are stored offline under artifacts/reports.\n\nUse scheduled jobs to generate and upload snapshots, then link them here.",
+        "mode": "markdown"
+      }
+    }
+  ]
+}

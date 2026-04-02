@@ -1,0 +1,49 @@
+groups:
+  - name: medicalcare-latency
+    rules:
+      - alert: HttpLatencyP95High
+        expr: histogram_quantile(0.95, sum(rate({__name__=~".*_http_request_latency_seconds_bucket"}[5m])) by (le, service)) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HTTP p95 latency high"
+          description: "p95 HTTP latency is above 1s for 5 minutes (service={{ $labels.service }})."
+
+      - alert: InferenceLatencyP95High
+        expr: histogram_quantile(0.95, sum(rate({__name__=~".*_ml_inference_seconds_bucket", status="success"}[5m])) by (le, service, model_name)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Inference p95 latency high"
+          description: "p95 inference latency is above 0.5s for 5 minutes (service={{ $labels.service }}, model={{ $labels.model_name }})."
+
+      - alert: HttpErrorRateHigh
+        expr: (sum(rate({__name__=~".*_http_request_errors_total"}[5m])) by (service) / clamp_min(sum(rate({__name__=~".*_http_requests_total"}[5m])) by (service), 1)) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HTTP error rate high"
+          description: "HTTP error rate is above 5% for 10 minutes (service={{ $labels.service }})."
+
+  - name: medicalcare-drift
+    rules:
+      - alert: DataDriftHigh
+        expr: {__name__=~".*_ml_data_drift_share"} > 0.3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Data drift detected"
+          description: "Data drift share is above 0.3 (service={{ $labels.service }}, dataset={{ $labels.dataset }})."
+
+      - alert: PredictionDriftHigh
+        expr: {__name__=~".*_ml_prediction_drift_score"} > 0.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prediction drift detected"
+          description: "Prediction drift score above 0.2 (service={{ $labels.service }}, model={{ $labels.model_name }})."
