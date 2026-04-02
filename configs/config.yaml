@@ -1,0 +1,236 @@
+artifacts_root: artifacts
+
+data_ingestion:
+  root_dir: artifacts/data_ingestion
+  dataset_name: "kmader/skin-cancer-mnist-ham10000"
+  local_data_file: artifacts/data_ingestion/skin_cancer_mnist_ham10000.zip
+  unzip_dir: artifacts/data_ingestion/raw
+  status_file: artifacts/data_ingestion/ingestion_status.json
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-ingestion
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_validation:
+  root_dir: artifacts/data_validation
+  report_file: artifacts/data_validation/validation_report.json
+  required_columns:
+    - image_id
+    - dx
+    - dx_type
+    - age
+    - sex
+    - localization
+  image_extensions:
+    - .jpg
+    - .jpeg
+    - .png
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-validation
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_transformation:
+  root_dir: artifacts/data_transformation
+  processed_image_size: [224, 224]
+  train_ratio: 0.8
+  val_ratio: 0.1
+  random_seed: 42
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-transformation
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+model_trainer:
+  root_dir: artifacts/experiments/vit_ham10000
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  model_name: ham10000-vit
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  pretrained: true
+  image_size: [224, 224]
+  num_classes: 7
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-vit
+  mlflow_run_name: null
+  mlflow_tags: {}
+  mlflow_log_models: true
+
+model_evaluation:
+  root_dir: artifacts/reports/model_evaluation
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  production_model_path: null
+  reference_manifest_path: null
+  batch_size: 32
+  num_workers: 4
+  pin_memory: true
+  seed: 42
+  calibration_bins: 15
+  latency_warmup_batches: 5
+  latency_num_batches: 30
+  min_accuracy: 0.55
+  min_macro_f1: 0.40
+  min_macro_recall: 0.55
+  min_auc: 0.75
+  max_ece: 0.30
+  max_latency_ms: 120.0
+  max_allowed_regression: 0.02
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-evaluation
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+model_registry:
+  root_dir: artifacts/reports/model_registry
+  model_name: ham10000-vit
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  evaluation_metrics_path: artifacts/reports/model_evaluation/metrics.json
+  quality_gate_path: artifacts/reports/model_evaluation/quality_gate.json
+  num_classes: 7
+  target_stage_on_pass: staging
+  target_stage_on_fail: archived
+  archive_existing_versions: true
+  fail_on_gate: true
+  registry_strategy: alias_only
+  alias_on_pass: champion
+  alias_on_fail: candidate
+  alias_on_shadow: shadow
+  shadow_mode: false
+  enable_stage_transition: false
+  auto_promote_enabled: false
+  auto_promote_min_accuracy: 0.0
+  auto_promote_min_macro_f1: 0.0
+  auto_promote_min_macro_recall: 0.0
+  auto_promote_min_auc: 0.0
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-registry
+  mlflow_run_name: null
+  mlflow_tags: {}
+  model_version_tags: {}
+  model_description: null
+  trainer_run_id: null
+  logged_model_artifact_path: null
+  trainer_run_info_path: artifacts/experiments/vit_ham10000/mlflow_run.json
+
+model_packaging:
+  root_dir: artifacts/packages/model
+  model_name: ham10000-vit
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  num_classes: 7
+  export_torchscript: true
+  export_onnx: false
+  onnx_opset: 17
+  export_mlflow_pyfunc: true
+  export_bentoml: false
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-packaging
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+model_deployment:
+  root_dir: deployments/dev
+  target: fastapi
+  environment: dev
+  model_name: ham10000-vit
+  model_stage: Production
+  model_version: null
+  model_alias: champion
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-deploy
+  mlflow_run_name: null
+  mlflow_tags: {}
+  image_name: medicalcare-fastapi
+  image_tag: latest
+  service_port: 8000
+  kserve_namespace: medicalcare
+  kserve_service_name: ham10000-v1
+  kserve_storage_uri: null
+
+model_prediction:
+  root_dir: artifacts/predictions/batch
+  input_dir: artifacts/predictions/input
+  output_csv: artifacts/predictions/batch/predictions.csv
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  num_classes: 7
+  top_k: 3
+  batch_size: 16
+  device: auto
+  include_probs: false
+  image_extensions:
+    - .jpg
+    - .jpeg
+    - .png
+  reference_predictions_path: null
+  prediction_drift_report_json: artifacts/drift/prediction_drift.json
+  prediction_drift_method: psi
+  prediction_drift_threshold: 0.2
+
+schema_enforcement:
+  input_metadata_path: artifacts/data_ingestion/raw/HAM10000_metadata.csv
+  report_path: artifacts/data_validation/schema_enforcement_report.json
+  required_columns:
+    - image_id
+    - dx
+    - dx_type
+    - age
+    - sex
+    - localization
+  allowed_labels:
+    - akiec
+    - bcc
+    - bkl
+    - df
+    - mel
+    - nv
+    - vasc
+  allowed_sex:
+    - male
+    - female
+    - unknown
+  age_min: 0
+  age_max: 120
+  strict: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-schema
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_drift:
+  reference_metadata_path: artifacts/data_transformation/train/manifest.csv
+  current_metadata_path: artifacts/data_transformation/test/manifest.csv
+  report_dir: artifacts/drift
+  report_json: artifacts/drift/drift_report.json
+  report_html: artifacts/drift/drift_report.html
+  max_share_drifted_columns: 0.3
+  min_rows: 100
+  enable: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-drift
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_lineage:
+  output_dir: artifacts/lineage
+  lineage_json: artifacts/lineage/lineage.json
+  lineage_md: artifacts/lineage/lineage.md
+  include_paths: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-lineage
+  mlflow_run_name: null
+  mlflow_tags: {}

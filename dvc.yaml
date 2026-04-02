@@ -1,50 +1,177 @@
 stages:
-  ingest_to_raw:
-    cmd: python -m src.data.ingestion.batch_ingest --config configs/data/ingestion.yaml
+  data_ingestion:
+    cmd: python src/pipelines/stage_01_data_ingestion.py
     deps:
-      - configs/data/ingestion.yaml
-      - src/data/ingestion
-      - data/external
+      - src/pipelines/stage_01_data_ingestion.py
+      - src/components/data_ingestion.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/observability
     outs:
-      - data/raw
+      - artifacts/data_ingestion/raw
+      - artifacts/data_ingestion/ingestion_status.json
 
-  preprocess:
-    cmd: python -m src.data.preprocessing.run_preprocessing --config configs/data/preprocessing.yaml
+  data_validation:
+    cmd: python src/pipelines/stage_02_data_validation.py
     deps:
-      - configs/data/preprocessing.yaml
-      - src/data/preprocessing
-      - data/raw
-    outs:
-      - data/interim
+      - src/pipelines/stage_02_data_validation.py
+      - src/components/data_ingestion.py
+      - src/components/data_validation.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/observability
+      - artifacts/data_ingestion/raw
+      - artifacts/data_ingestion/ingestion_status.json
+    metrics:
+      - artifacts/data_validation/validation_report.json
 
-  featurize:
-    cmd: python -m src.data.feature_engineering.build_features --config configs/data/feature_engineering.yaml
+  data_transformation:
+    cmd: python src/pipelines/stage_03_data_transformation.py
     deps:
-      - configs/data/feature_engineering.yaml
-      - src/data/feature_engineering
-      - data/interim
+      - src/pipelines/stage_03_data_transformation.py
+      - src/components/data_transformation.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/observability
+      - artifacts/data_ingestion/raw
+      - artifacts/data_ingestion/ingestion_status.json
+      - artifacts/data_validation/validation_report.json
     outs:
-      - data/features
+      - artifacts/data_transformation/train
+      - artifacts/data_transformation/val
+      - artifacts/data_transformation/test
+      - artifacts/data_transformation/transforms_config.json
 
   train_vit:
-    cmd: python -m src.models.vit_classifier.train --config configs/training/vit_train.yaml
+    cmd: python src/pipelines/stage_03_model_trainer.py
     deps:
-      - configs/training/vit_train.yaml
-      - src/models/base
-      - src/models/vit_classifier
+      - src/pipelines/stage_03_model_trainer.py
+      - src/components/model_trainer.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
       - src/mlflow_utils
-      - data/features
+      - src/observability
+      - artifacts/data_transformation/train
+      - artifacts/data_transformation/val
+      - artifacts/data_transformation/test
+      - artifacts/data_transformation/transforms_config.json
     outs:
-      - models/checkpoints/vit
+      - artifacts/experiments/vit_ham10000
     metrics:
-      - artifacts/metrics/vit_metrics.json
+      - artifacts/experiments/vit_ham10000/metrics.json
 
-  evaluate_vit:
-    cmd: python -m src.models.vit_classifier.evaluate --config configs/training/vit_train.yaml
+  evaluate_model:
+    cmd: python src/pipelines/stage_04_model_evaluation.py
     deps:
-      - configs/training/vit_train.yaml
-      - src/models/vit_classifier/evaluate.py
-      - data/features
-      - models/checkpoints/vit
+      - src/pipelines/stage_04_model_evaluation.py
+      - src/components/model_evaluator.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/mlflow_utils
+      - src/observability
+      - artifacts/data_transformation/test
+      - artifacts/data_transformation/transforms_config.json
+      - artifacts/experiments/vit_ham10000/model_best.pt
+    outs:
+      - artifacts/reports/model_evaluation
     metrics:
-      - artifacts/metrics/vit_eval.json
+      - artifacts/reports/model_evaluation/metrics.json
+
+  register_model:
+    cmd: python src/pipelines/stage_05_model_registry.py
+    deps:
+      - src/pipelines/stage_05_model_registry.py
+      - src/components/model_registry.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/mlflow_utils
+      - src/observability
+      - artifacts/experiments/vit_ham10000/model_best.pt
+      - artifacts/reports/model_evaluation/metrics.json
+      - artifacts/reports/model_evaluation/quality_gate.json
+      - artifacts/data_transformation/transforms_config.json
+    outs:
+      - artifacts/reports/model_registry
+
+  package_model:
+    cmd: python src/pipelines/stage_06_model_packaging.py
+    deps:
+      - src/pipelines/stage_06_model_packaging.py
+      - src/components/model_packager.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/mlflow_utils
+      - src/observability
+      - artifacts/experiments/vit_ham10000/model_best.pt
+      - artifacts/data_transformation/transforms_config.json
+    outs:
+      - artifacts/packages/model
+
+  deploy_model:
+    cmd: python src/pipelines/stage_07_model_deployment.py
+    deps:
+      - src/pipelines/stage_07_model_deployment.py
+      - src/components/model_deployer.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/mlflow_utils
+      - src/observability
+    outs:
+      - deployments/dev
+
+  batch_prediction:
+    cmd: python src/pipelines/stage_08_batch_prediction.py
+    deps:
+      - src/pipelines/stage_08_batch_prediction.py
+      - src/components/model_predictor.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/config/configuration.py
+      - src/observability
+      - artifacts/predictions/input
+      - artifacts/experiments/vit_ham10000/model_best.pt
+      - artifacts/data_transformation/transforms_config.json
+    outs:
+      - artifacts/predictions/batch/predictions.csv
+    metrics:
+      - artifacts/drift/prediction_drift.json
+
+  schema_enforcement:
+    cmd: python src/pipelines/stage_09_schema_enforcement.py
+    deps:
+      - src/pipelines/stage_09_schema_enforcement.py
+      - src/components/data_schema_enforcer.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/config/configuration.py
+      - src/observability
+      - artifacts/data_ingestion/raw/HAM10000_metadata.csv
+    outs:
+      - artifacts/data_validation/schema_enforcement_report.json
+
+  data_drift:
+    cmd: python src/pipelines/stage_10_data_drift.py
+    deps:
+      - src/pipelines/stage_10_data_drift.py
+      - src/components/data_drift.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/config/configuration.py
+      - src/observability
+      - artifacts/data_transformation/train/manifest.csv
+      - artifacts/data_transformation/test/manifest.csv
+    outs:
+      - artifacts/drift/drift_report.json
+      - artifacts/drift/drift_report.html
+
+  data_lineage:
+    cmd: python src/pipelines/stage_11_data_lineage.py
+    deps:
+      - src/pipelines/stage_11_data_lineage.py
+      - src/components/data_lineage.py
+      - src/entity/config_entity.py
+      - src/entity/artifact_entity.py
+      - src/config/configuration.py
+    outs:
+      - artifacts/lineage/lineage.json
+      - artifacts/lineage/lineage.md

@@ -217,3 +217,17 @@ trash/
 artifacts/data_ingestion/
 *.jpg
 *.png
+
+# Data / artifacts
+artifacts/
+mlruns/
+data/
+logs/
+
+# Models
+*.pt
+*.pth
+*.ckpt
+
+# VSCode
+.vscode/
