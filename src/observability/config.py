@@ -27,6 +27,11 @@ class ObservabilitySettings:
 
     metrics_enabled: bool = field(default_factory=lambda: _str_to_bool(_env("METRICS_ENABLED"), True))
     metrics_path: str = field(default_factory=lambda: _env("METRICS_PATH", "/metrics"))
+    metrics_pushgateway_url: Optional[str] = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_URL"))
+    metrics_pushgateway_job: str = field(
+        default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_JOB", _env("SERVICE_NAME", "medical-care-service"))
+    )
+    metrics_pushgateway_instance: Optional[str] = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_INSTANCE"))
 
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
     log_json_indent: Optional[int] = field(default_factory=lambda: None)

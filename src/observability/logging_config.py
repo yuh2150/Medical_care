@@ -46,8 +46,13 @@ def _inject_request_context(logger: Any, method_name: str, event_dict: Dict[str,
 
 
 def _json_renderer(settings: ObservabilitySettings):
-    def _render(obj):
-        return json.dumps(obj, default=str, indent=settings.log_json_indent)
+    def _render(obj, **kwargs):
+        # structlog may pass json.dumps kwargs (e.g., default); preserve caller values.
+        options = dict(kwargs)
+        options.setdefault("default", str)
+        if settings.log_json_indent is not None:
+            options.setdefault("indent", settings.log_json_indent)
+        return json.dumps(obj, **options)
 
     return _render
 
@@ -89,7 +94,7 @@ def setup_logging(settings: Optional[ObservabilitySettings] = None):
             structlog.stdlib.add_log_level,
             timestamper,
             structlog.processors.dict_tracebacks,
-            ProcessorFormatter.wrap_for_formatter(json_renderer),
+            ProcessorFormatter.wrap_for_formatter,
         ],
         wrapper_class=structlog.make_filtering_bound_logger(level),
         logger_factory=structlog.stdlib.LoggerFactory(),

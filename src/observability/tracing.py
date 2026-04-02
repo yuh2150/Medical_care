@@ -2,8 +2,10 @@
 
 import inspect
 import logging
+import socket
 from functools import wraps
 from typing import Any, Callable, Dict, Optional
+from urllib.parse import urlparse
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
@@ -20,6 +22,27 @@ from .config import ObservabilitySettings
 
 logger = logging.getLogger(__name__)
 _settings = ObservabilitySettings()
+
+
+def _is_local_otlp_endpoint(endpoint: str) -> bool:
+    parsed = urlparse(endpoint)
+    host = (parsed.hostname or "").lower()
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
+def _is_endpoint_reachable(endpoint: str, timeout_seconds: float = 0.3) -> bool:
+    parsed = urlparse(endpoint)
+    host = parsed.hostname
+    if not host:
+        return False
+
+    default_port = 443 if parsed.scheme == "https" else 80
+    port = parsed.port or default_port
+    try:
+        with socket.create_connection((host, port), timeout=timeout_seconds):
+            return True
+    except OSError:
+        return False
 
 
 def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvider:
@@ -46,11 +69,18 @@ def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvi
         return provider
 
     try:
-        exporter = OTLPSpanExporter(
-            endpoint=_settings.otlp_endpoint,
-            insecure=_settings.otlp_insecure,
-        )
-        provider.add_span_processor(BatchSpanProcessor(exporter))
+        # In local development, skip OTLP export if no collector is listening.
+        if _is_local_otlp_endpoint(_settings.otlp_endpoint) and not _is_endpoint_reachable(_settings.otlp_endpoint):
+            logger.info(
+                "Local OTLP collector is not reachable at %s; running tracing without remote export",
+                _settings.otlp_endpoint,
+            )
+        else:
+            exporter = OTLPSpanExporter(
+                endpoint=_settings.otlp_endpoint,
+                insecure=_settings.otlp_insecure,
+            )
+            provider.add_span_processor(BatchSpanProcessor(exporter))
     except Exception as exc:  # noqa: BLE001
         logger.warning("OTLP exporter unavailable, falling back to console exporter: %s", exc)
         provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))

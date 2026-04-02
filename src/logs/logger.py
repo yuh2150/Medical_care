@@ -24,9 +24,3 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger("mlPipelineLogger")
-
-# Simple usage example
-if __name__ == "__main__":
-    logger.info("This is a test log message")
-    logger.warning("This is a warning message")
-    logger.error("This is an error message")
