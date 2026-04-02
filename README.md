@@ -1,21 +1,96 @@
 ![alt text](.\img\image.png)
 
-## Data Quality Add-ons
+# MedicalCare MLOps System
 
-### Schema enforcement (incoming metadata)
-```
-python src/pipelines/stage_09_schema_enforcement.py
-```
-Output: `artifacts/data_validation/schema_enforcement_report.json`
+He thong MLOps cho HAM10000 (skin lesion classification) gom ML pipeline, model registry, serving, va observability.
 
-### Data drift detection
-```
-python src/pipelines/stage_10_data_drift.py
-```
-Outputs: `artifacts/drift/drift_report.json`, `artifacts/drift/drift_report.html`
+## Architecture
 
-### Data lineage visualization
+Xem mo ta chi tiet va so do:
+
+- docs/architecture.md
+
+## End-to-end flow (tom tat)
+
+data ingestion -> validation -> transformation -> training -> evaluation -> registry -> serving -> monitoring
+
+## Services
+
+- FastAPI (serving + batch jobs)
+- Airflow (orchestration)
+- MLflow (tracking + registry)
+- Celery + Redis (batch inference)
+- Streamlit (demo UI)
+- Prometheus/Grafana/Loki/Tempo (observability)
+
+## Folder structure
+
 ```
-python src/pipelines/stage_11_data_lineage.py
+airflow/              # Airflow DAG + docker-compose
+apps/                 # Streamlit app
+artifacts/            # Pipeline outputs (data, reports, models)
+configs/              # config.yaml, params.yaml
+deployments/          # values.yaml theo env
+docs/                 # System docs
+infra/                # compose, observability, helm, k8s
+logs/                 # logs (audit log, ...)
+mlruns/               # MLflow tracking local
+notebooks/            # notebooks
+references/           # notes, guidelines
+scripts/              # helper scripts
+src/                  # core code (components, pipelines, serving)
+tests/                # tests
+main.py               # entrypoint pipeline
+pipeline_mlflow_tracking.py
 ```
-Outputs: `artifacts/lineage/lineage.json`, `artifacts/lineage/lineage.md`
+
+## Quick start
+
+### Run full pipeline
+
+```bash
+python main.py
+```
+
+### Run MLflow tracking pipeline
+
+```bash
+python pipeline_mlflow_tracking.py
+```
+
+### Run FastAPI
+
+```bash
+set PYTHONPATH=src
+uvicorn serving.fastapi_app.main:app --host 0.0.0.0 --port 8000
+```
+
+### Run Streamlit
+
+```bash
+streamlit run apps/streamlit_app.py
+```
+
+### Run Airflow (local)
+
+```bash
+docker compose -f airflow/docker-compose.yaml up -d
+```
+
+### Run observability stack
+
+```bash
+docker compose -f infra/compose/observability.yaml up -d
+```
+
+## Docs
+
+- docs/architecture.md
+- docs/ml-pipeline.md
+- docs/serving-api.md
+- docs/model-registry.md
+- docs/observability.md
+- docs/deployment.md
+- docs/repo-structure.md
+- docs/runbook.md
+- docs/roadmap.md
