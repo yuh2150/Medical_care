@@ -1,0 +1,31 @@
+"""Generate data lineage visualization artifacts."""
+
+from src.components.data_lineage import DataLineageVisualizer
+from src.config.configuration import ConfigurationManager
+from src.logs.logger import logger
+
+
+STATE_NAME = "Data Lineage"
+
+
+class DataLineagePipeline:
+    def __init__(self) -> None:
+        pass
+
+    def main(self) -> None:
+        config_manager = ConfigurationManager()
+        config = config_manager.get_data_lineage_config()
+        visualizer = DataLineageVisualizer(config)
+        artifact = visualizer.run()
+        print(artifact)
+
+
+if __name__ == "__main__":
+    try:
+        logger.info(f">>>>>> Stage {STATE_NAME} started <<<<<<")
+        pipeline = DataLineagePipeline()
+        pipeline.main()
+        logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
+    except Exception as e:
+        logger.exception(e)
+        raise e

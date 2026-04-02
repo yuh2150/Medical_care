@@ -1,0 +1,31 @@
+"""Generate deployment manifests for FastAPI or KServe from MLflow registry."""
+
+from src.components.model_deployer import ModelDeployer
+from src.config.configuration import ConfigurationManager
+from src.logs.logger import logger
+
+
+STATE_NAME = "Model Deployment"
+
+
+class ModelDeploymentTrainingPipeline:
+    def __init__(self) -> None:
+        pass
+
+    def main(self) -> None:
+        config = ConfigurationManager().get_model_deployment_config()
+        deployer = ModelDeployer(config)
+        artifact = deployer.initiate_model_deployment()
+
+        print(artifact)
+
+
+if __name__ == "__main__":
+    try:
+        logger.info(f">>>>>> Stage {STATE_NAME} started <<<<<<")
+        pipeline = ModelDeploymentTrainingPipeline()
+        pipeline.main()
+        logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
+    except Exception as e:
+        logger.exception(e)
+        raise e
