@@ -32,7 +32,7 @@ Muc tieu: so tay van hanh nhanh.
 ## Neu quality gate fail
 
 - Mo artifacts/reports/model_evaluation/quality_gate.json
-- So sanh voi config thresholds trong configs/config.yaml
+- So sanh voi config thresholds trong configs/pipeline/evaluation.yaml (load qua configs/config.yaml manifest)
 - Kiem tra metrics.json + confusion_matrix.png
 
 ## Neu drift alert bat

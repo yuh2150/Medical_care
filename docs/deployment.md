@@ -33,16 +33,29 @@ Truy cap Airflow: http://localhost:8080
 
 ```bash
 set PYTHONPATH=src
-uvicorn serving.fastapi_app.main:app --host 0.0.0.0 --port 8000
+uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
 Env thong dung:
 
 - MODEL_URI hoac MODEL_NAME + MODEL_ALIAS
 - API_KEY / JWT_SECRET
-- DATABASE_URL (Postgres)
+- APP_DATABASE_URL hoac DATABASE_URL (Postgres)
 - S3_ENDPOINT_URL / S3_ACCESS_KEY / S3_SECRET_KEY / S3_BUCKET
+- ARTIFACTS_LOCAL_ROOT
 - OTEL_EXPORTER_OTLP_ENDPOINT, METRICS_PATH
+
+Thu tu uu tien DB URL:
+
+- FastAPI: FASTAPI_DATABASE_URL -> APP_DATABASE_URL -> DATABASE_URL -> POSTGRES_URL
+- RAG: RAG_DATABASE_URL -> APP_DATABASE_URL -> DATABASE_URL -> POSTGRES_URL
+
+Hop dong bien moi truong dung chung:
+
+- Database canonical: DATABASE_URL + POSTGRES_HOST/PORT/USER/PASSWORD/DB
+- Storage canonical: S3_ENDPOINT_URL/S3_ACCESS_KEY/S3_SECRET_KEY/S3_BUCKET/S3_PREFIX
+- Local artifacts canonical: ARTIFACTS_LOCAL_ROOT
+- Alias tuong thich: APP_DATABASE_URL, APP_ARTIFACTS_ROOT, MINIO_* (fallback cho S3_*)
 
 ## Local: Celery worker
 
