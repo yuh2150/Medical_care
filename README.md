@@ -52,6 +52,23 @@ pipeline_mlflow_tracking.py
 python main.py
 ```
 
+### Run MinIO (artifact store)
+
+MinIO la S3-compatible object storage. Pipeline se ghi file vao local working dir (mac dinh: `.cache/medicalcare/artifacts`) va tu dong sync len MinIO neu ban set `S3_*` env vars.
+
+```bash
+docker compose -f infra/compose/minio.yaml up -d
+```
+
+Env mau (co san trong `.env.example`):
+
+- `S3_ENDPOINT_URL=http://localhost:9000`
+- `S3_ACCESS_KEY=minioadmin`
+- `S3_SECRET_KEY=minioadmin`
+- `S3_BUCKET=medicalcare`
+- `S3_PREFIX=artifacts`
+- `ARTIFACTS_LOCAL_ROOT=.cache/medicalcare/artifacts`
+
 ### Run MLflow tracking pipeline
 
 ```bash
@@ -62,7 +79,7 @@ python pipeline_mlflow_tracking.py
 
 ```bash
 set PYTHONPATH=src
-uvicorn serving.fastapi_app.main:app --host 0.0.0.0 --port 8000
+uvicorn api.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Run Streamlit

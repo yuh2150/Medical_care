@@ -1,4 +1,5 @@
 from src.logs.logger import logger
+from src.core.errors import DomainError, ErrorCode
 from src.pipelines.stage_01_data_ingestion import DataIngestionTrainingPipeline
 from src.pipelines.stage_02_data_validation import DataValidationTrainingPipeline
 from src.pipelines.stage_03_data_transformation import DataTransformationTrainingPipeline
@@ -11,16 +12,29 @@ from src.pipelines.stage_08_batch_prediction import BatchPredictionPipeline
 from src.pipelines.stage_09_schema_enforcement import SchemaEnforcementPipeline
 from src.pipelines.stage_10_data_drift import DataDriftPipeline
 from src.pipelines.stage_11_data_lineage import DataLineagePipeline
+from src.utils.artifact_sync import sync_artifacts_to_s3
 
 
 def _run_stage(stage_name: str, pipeline) -> None:
    try:
       logger.info(f">>>>>> Stage {stage_name} started <<<<<<")
       pipeline.main()
+
+      synced = sync_artifacts_to_s3(cleanup=False)
+      if synced:
+         logger.info("Artifacts synced to S3/MinIO")
+
       logger.info(f">>>>>> Stage {stage_name} completed <<<<<<\n\nx==========x")
+   except DomainError as e:
+      logger.exception(f"{stage_name} failed with code={e.code}: {e.message}")
+      raise
    except Exception as e:
       logger.exception(e)
-      raise e
+      raise DomainError(
+         message=f"{stage_name} failed with unexpected error",
+         code=ErrorCode.PIPELINE_STAGE_FAILED,
+         cause=e,
+      ) from e
 
 
 if __name__ == "__main__":

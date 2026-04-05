@@ -3,7 +3,7 @@ from datetime import timedelta
 
 import pendulum
 from airflow import DAG
-from airflow.operators.python import PythonOperator
+from airflow.providers.standard.operators.python import PythonOperator
 
 from src.airflow_tasks.config import load_runtime_config
 from src.airflow_tasks.logging_utils import log_task_failure

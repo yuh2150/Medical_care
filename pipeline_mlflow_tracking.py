@@ -14,16 +14,7 @@ from src.components.model_registry import ModelRegistry
 from src.components.model_packager import ModelPackager
 from src.components.model_deployer import ModelDeployer
 from src.components.model_trainer import ModelTrainer
-from src.entity.config_entity import (
-    DataIngestionConfig,
-    DataTransformationConfig,
-    DataValidationConfig,
-    ModelEvaluationConfig,
-    ModelDeploymentConfig,
-    ModelPackagingConfig,
-    ModelRegistryConfig,
-    ModelTrainerConfig,
-)
+from src.config.configuration import ConfigurationManager
 from src.observability.config import ObservabilitySettings
 from src.observability.logging_config import get_logger, setup_logging
 from src.observability.tracing import init_tracer
@@ -35,32 +26,43 @@ def main():
     init_tracer(settings)
     logger = get_logger(__name__)
 
-    trainer_cfg = ModelTrainerConfig()
-    trainer_cfg.enable_mlflow = True
-    eval_cfg = ModelEvaluationConfig()
-    eval_cfg.enable_mlflow = True
-    registry_cfg = ModelRegistryConfig()
-    registry_cfg.enable_mlflow = True
-    packaging_cfg = ModelPackagingConfig()
-    packaging_cfg.enable_mlflow = True
-    deployment_cfg = ModelDeploymentConfig()
-    deployment_cfg.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
-    ingestion_config = DataIngestionConfig()
+    config_manager = ConfigurationManager()
+
+    # Load all configs from YAML manifest (configs/config.yaml + includes + env overrides)
+    ingestion_config = config_manager.get_data_ingestion_config()
+    transform_config = config_manager.get_data_transformation_config()
+    validation_config = config_manager.get_data_validation_config()
+    trainer_cfg = config_manager.get_model_trainer_config()
+    eval_cfg = config_manager.get_model_evaluation_config()
+    registry_cfg = config_manager.get_model_registry_config()
+    packaging_cfg = config_manager.get_model_packaging_config()
+    deployment_cfg = config_manager.get_model_deployment_config()
+
+    # Preserve previous behavior: force-enable MLflow in this all-in-one script.
     ingestion_config.enable_mlflow = True
-    ingestion_config.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
+    validation_config.enable_mlflow = True
+    transform_config.enable_mlflow = True
+    trainer_cfg.enable_mlflow = True
+    eval_cfg.enable_mlflow = True
+    registry_cfg.enable_mlflow = True
+    packaging_cfg.enable_mlflow = True
+
+    # Keep a convenient fallback: if deployment doesn't specify tracking URI, reuse trainer's.
+    if not deployment_cfg.mlflow_tracking_uri:
+        deployment_cfg.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
+
+    # Also keep all stages consistent if some stage URI is missing.
+    if trainer_cfg.mlflow_tracking_uri:
+        for cfg in (ingestion_config, validation_config, transform_config, eval_cfg, registry_cfg, packaging_cfg):
+            if not cfg.mlflow_tracking_uri:
+                cfg.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
     ingestion = DataIngestion(ingestion_config)
     ingestion_artifact = ingestion.initiate_data_ingestion()
     logger.info("Data ingestion completed", artifact=ingestion_artifact)
 
-    validation_config = DataValidationConfig()
-    validation_config.enable_mlflow = True
-    validation_config.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
     validator = DataValidation(validation_config, ingestion_artifact)
     validation_artifact = validator.initiate_data_validation()
 
-    transform_config = DataTransformationConfig()
-    transform_config.enable_mlflow = True
-    transform_config.mlflow_tracking_uri = trainer_cfg.mlflow_tracking_uri
     transformer = DataTransformation(transform_config, ingestion_artifact, validation_artifact)
     transform_artifact = transformer.initiate_data_transformation()
     logger.info("Data validation and transformation completed", artifact=transform_artifact)
