@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from serving.fastapi_app.dependencies.auth import auth_guard
 from serving.fastapi_app.schemas.inference import ImagePredictResponse, JobCreateResponse, JobResultResponse, JobStatusResponse
 from serving.fastapi_app.service.inference import run_image_inference
-from serving.fastapi_app.service.database import get_session, init_db
+from serving.fastapi_app.service.database import InferenceJob, get_session, init_db
 from serving.fastapi_app.service.jobs import create_job
 from serving.fastapi_app.service.storage import upload_bytes
 from serving.batch.worker import run_inference_job
@@ -68,8 +68,7 @@ async def predict_image(file: UploadFile = File(...)):
 
 @router.get("/jobs/{job_id}", response_model=JobStatusResponse)
 async def get_job_status(job_id: str, session: Session = Depends(get_session)):
-    job = session.get(type("InferenceJobProxy", (), {}), None)
-    job = session.get(__import__("serving.fastapi_app.service.database", fromlist=["InferenceJob"]).InferenceJob, job_id)
+    job = session.get(InferenceJob, job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return JobStatusResponse(
@@ -82,7 +81,7 @@ async def get_job_status(job_id: str, session: Session = Depends(get_session)):
 
 @router.get("/jobs/{job_id}/result", response_model=JobResultResponse)
 async def get_job_result(job_id: str, session: Session = Depends(get_session)):
-    job = session.get(__import__("serving.fastapi_app.service.database", fromlist=["InferenceJob"]).InferenceJob, job_id)
+    job = session.get(InferenceJob, job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return JobResultResponse(

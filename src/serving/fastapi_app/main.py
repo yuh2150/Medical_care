@@ -8,8 +8,10 @@ from observability.logging_config import get_logger, setup_logging
 from observability.metrics import ObservabilityMetrics
 from observability.middleware import RequestContextMiddleware
 from observability.tracing import init_tracer, instrument_fastapi_app, trace_function
+from serving.fastapi_app.api.agents import router as agents_router
 from serving.fastapi_app.api.inference import router as inference_router
 from serving.fastapi_app.api.internal import router as internal_router
+from serving.fastapi_app.api.rag import router as rag_router
 from serving.fastapi_app.service.inference import get_model_status, run_image_inference, _load_mlflow_model
 
 settings = ObservabilitySettings()
@@ -25,6 +27,8 @@ app.add_middleware(RequestContextMiddleware, metrics=metrics, settings=settings)
 app.include_router(metrics.router(path=settings.metrics_path))
 app.include_router(inference_router)
 app.include_router(internal_router)
+app.include_router(rag_router)
+app.include_router(agents_router)
 
 logger = get_logger(__name__)
 

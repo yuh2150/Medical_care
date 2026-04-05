@@ -5,6 +5,8 @@ from typing import Generator
 from sqlalchemy import DateTime, String, Text, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
+from utils.env_vars import env_first
+
 
 class Base(DeclarativeBase):
     pass
@@ -24,7 +26,17 @@ class InferenceJob(Base):
 
 
 def _db_url() -> str:
-    return os.getenv("DATABASE_URL", "postgresql+psycopg2://postgres:postgres@localhost:5432/medicalcare")
+    # Keep precedence aligned with app/runtime and RAG DB settings.
+    explicit_url = env_first("FASTAPI_DATABASE_URL", "APP_DATABASE_URL", "DATABASE_URL", "POSTGRES_URL")
+    if explicit_url:
+        return explicit_url
+
+    host = os.getenv("POSTGRES_HOST", "localhost")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    user = os.getenv("POSTGRES_USER", "postgres")
+    password = os.getenv("POSTGRES_PASSWORD", "postgres")
+    db_name = os.getenv("POSTGRES_DB", "medicalcare")
+    return f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{db_name}"
 
 
 def get_engine():
