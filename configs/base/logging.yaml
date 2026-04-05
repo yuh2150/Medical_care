@@ -1,0 +1,4 @@
+logging:
+  level: INFO
+  json: true
+  # If you want file logs, configure outside the app container.

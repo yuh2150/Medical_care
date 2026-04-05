@@ -1,0 +1,6 @@
+rag:
+  llm:
+    provider: null  # e.g. openai/azure_openai/local
+    model: null
+    api_key_env: LLM_API_KEY
+    base_url_env: LLM_BASE_URL

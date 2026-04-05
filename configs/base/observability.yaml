@@ -1,0 +1,8 @@
+observability:
+  metrics:
+    enabled: true
+    endpoint: /metrics
+  tracing:
+    enabled: true
+    otlp_endpoint_env: OTEL_EXPORTER_OTLP_ENDPOINT
+  service_name_env: SERVICE_NAME

@@ -1,0 +1,104 @@
+# Pipeline: data-related stages
+
+artifacts_root: artifacts
+
+data_ingestion:
+  root_dir: artifacts/data_ingestion
+  dataset_name: "kmader/skin-cancer-mnist-ham10000"
+  local_data_file: artifacts/data_ingestion/skin_cancer_mnist_ham10000.zip
+  unzip_dir: artifacts/data_ingestion/raw
+  status_file: artifacts/data_ingestion/ingestion_status.json
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-ingestion
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_validation:
+  root_dir: artifacts/data_validation
+  report_file: artifacts/data_validation/validation_report.json
+  required_columns:
+    - image_id
+    - dx
+    - dx_type
+    - age
+    - sex
+    - localization
+  image_extensions:
+    - .jpg
+    - .jpeg
+    - .png
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-validation
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_transformation:
+  root_dir: artifacts/data_transformation
+  processed_image_size: [224, 224]
+  train_ratio: 0.8
+  val_ratio: 0.1
+  random_seed: 42
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-transformation
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+schema_enforcement:
+  input_metadata_path: artifacts/data_ingestion/raw/HAM10000_metadata.csv
+  report_path: artifacts/data_validation/schema_enforcement_report.json
+  required_columns:
+    - image_id
+    - dx
+    - dx_type
+    - age
+    - sex
+    - localization
+  allowed_labels:
+    - akiec
+    - bcc
+    - bkl
+    - df
+    - mel
+    - nv
+    - vasc
+  allowed_sex:
+    - male
+    - female
+    - unknown
+  age_min: 0
+  age_max: 120
+  strict: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-schema
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_drift:
+  reference_metadata_path: artifacts/data_transformation/train/manifest.csv
+  current_metadata_path: artifacts/data_transformation/test/manifest.csv
+  report_dir: artifacts/drift
+  report_json: artifacts/drift/drift_report.json
+  report_html: artifacts/drift/drift_report.html
+  max_share_drifted_columns: 0.3
+  min_rows: 100
+  enable: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-drift
+  mlflow_run_name: null
+  mlflow_tags: {}
+
+data_lineage:
+  output_dir: artifacts/lineage
+  lineage_json: artifacts/lineage/lineage.json
+  lineage_md: artifacts/lineage/lineage.md
+  include_paths: true
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-lineage
+  mlflow_run_name: null
+  mlflow_tags: {}

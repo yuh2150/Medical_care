@@ -1,0 +1,5 @@
+app:
+  name: medicalcare
+  env: dev  # overridden by configs/env/{APP_ENV}.yaml
+  timezone: UTC
+  # NOTE: keep secrets out of YAML; use env/secret stores.

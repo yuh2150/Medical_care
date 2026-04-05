@@ -1,0 +1,30 @@
+# Pipeline: evaluation & quality gates
+
+model_evaluation:
+  root_dir: artifacts/reports/model_evaluation
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  production_model_path: null
+  reference_manifest_path: null
+  batch_size: 32
+  num_workers: 4
+  pin_memory: true
+  seed: 42
+  calibration_bins: 15
+  latency_warmup_batches: 5
+  latency_num_batches: 30
+  min_accuracy: 0.55
+  min_macro_f1: 0.40
+  min_macro_recall: 0.55
+  min_auc: 0.75
+  max_ece: 0.30
+  max_latency_ms: 120.0
+  # Allow small benchmarking jitter without failing the gate.
+  latency_tolerance_ms: 2.0
+  max_allowed_regression: 0.02
+  enable_mlflow: true
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-evaluation
+  mlflow_run_name: null
+  mlflow_tags: {}

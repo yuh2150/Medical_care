@@ -1,0 +1,41 @@
+# Pipeline: deployment & prediction
+
+model_deployment:
+  root_dir: deployments/dev
+  target: fastapi
+  environment: dev
+  model_name: ham10000-vit
+  model_stage: Production
+  model_version: null
+  model_alias: champion
+  mlflow_tracking_uri: null
+  mlflow_experiment_name: ham10000-deploy
+  mlflow_run_name: null
+  mlflow_tags: {}
+  image_name: medicalcare-fastapi
+  image_tag: latest
+  service_port: 8000
+  kserve_namespace: medicalcare
+  kserve_service_name: ham10000-v1
+  kserve_storage_uri: null
+
+model_prediction:
+  root_dir: artifacts/predictions/batch
+  input_dir: artifacts/predictions/input
+  output_csv: artifacts/predictions/batch/predictions.csv
+  model_checkpoint_path: artifacts/experiments/vit_ham10000/model_best.pt
+  transforms_config_path: artifacts/data_transformation/transforms_config.json
+  pretrained_model_name: google/vit-base-patch16-224-in21k
+  num_classes: 7
+  top_k: 3
+  batch_size: 16
+  device: auto
+  include_probs: false
+  image_extensions:
+    - .jpg
+    - .jpeg
+    - .png
+  reference_predictions_path: null
+  prediction_drift_report_json: artifacts/drift/prediction_drift.json
+  prediction_drift_method: psi
+  prediction_drift_threshold: 0.2

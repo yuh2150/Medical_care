@@ -1,0 +1,10 @@
+rag:
+  retrieval:
+    top_k: 6
+    min_score: 0.05
+    build_index_on_demand: true
+    docs_path: references
+    # index_dir default is derived from ARTIFACTS_LOCAL_ROOT at runtime
+
+    max_files: 5000
+    max_chars_per_file: 400000

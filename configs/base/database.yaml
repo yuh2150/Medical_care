@@ -1,0 +1,9 @@
+database:
+  postgres:
+    # Connection strings must come from env/secret stores.
+    url_env: DATABASE_URL
+    host_env: POSTGRES_HOST
+    port_env: POSTGRES_PORT
+    user_env: POSTGRES_USER
+    password_env: POSTGRES_PASSWORD
+    db_env: POSTGRES_DB

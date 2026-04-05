@@ -1,0 +1,9 @@
+rag:
+  chunking:
+    embedding_model_name: sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+    chunk_max_tokens: 512
+    chunk_overlap: 50
+
+    # Current TF-IDF RAG uses character-based chunking.
+    chunk_size_chars: 1200
+    chunk_overlap_chars: 200

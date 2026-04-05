@@ -1,0 +1,3 @@
+mlflow:
+  tracking_uri: null  # overridden by configs/env/{APP_ENV}.yaml or env `MLFLOW_TRACKING_URI`
+  experiment_prefix: medicalcare
