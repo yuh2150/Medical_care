@@ -1,10 +1,11 @@
 import json
 import os
+import time
 from pathlib import Path
-from typing import Dict
+from typing import Callable, Dict, TypeVar
 
 from src.airflow_tasks.config import load_runtime_config
-from src.airflow_tasks.logging_utils import get_task_logger
+from src.airflow_tasks.logging_utils import get_task_logger, log_task_success
 from src.components.data_ingestion import DataIngestion
 from src.components.data_transformation import DataTransformation
 from src.components.data_validation import DataValidation
@@ -18,11 +19,32 @@ from src.entity.artifact_entity import (
 )
 
 logger = get_task_logger(__name__)
+T = TypeVar("T")
 
 
 def _apply_mlflow_override(config_obj, mlflow_tracking_uri: str) -> None:
     if mlflow_tracking_uri:
         config_obj.mlflow_tracking_uri = mlflow_tracking_uri
+
+
+def _artifact_to_dict(artifact: T) -> Dict:
+    if hasattr(artifact, "model_dump"):
+        return artifact.model_dump()
+    if hasattr(artifact, "__dict__"):
+        return dict(artifact.__dict__)
+    raise TypeError(f"Unsupported artifact type: {type(artifact)!r}")
+
+
+def _run_task(task_name: str, fn: Callable[[], T]) -> Dict:
+    logger.info("Starting task: %s", task_name)
+    started = time.perf_counter()
+    try:
+        artifact = fn()
+        log_task_success(task_name, started)
+        return _artifact_to_dict(artifact)
+    except Exception:
+        logger.exception("Task failed: %s", task_name)
+        raise
 
 
 def _build_ingestion_artifact(config_manager: ConfigurationManager) -> DataIngestionArtifact:
@@ -83,41 +105,32 @@ def _load_mlflow_tracking_uri() -> str:
 
 
 def run_data_ingestion() -> Dict:
-    logger.info("Starting data ingestion task")
-    try:
+    def _execute():
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         config = config_manager.get_data_ingestion_config()
         _apply_mlflow_override(config, mlflow_uri)
         ingestion = DataIngestion(config)
-        artifact = ingestion.initiate_data_ingestion()
-        logger.info("Data ingestion completed")
-        return artifact.__dict__
-    except Exception as exc:
-        logger.exception("Data ingestion failed")
-        raise exc
+        return ingestion.initiate_data_ingestion()
+
+    return _run_task("data_ingestion", _execute)
 
 
 def run_data_validation() -> Dict:
-    logger.info("Starting data validation task")
-    try:
+    def _execute():
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         validation_config = config_manager.get_data_validation_config()
         _apply_mlflow_override(validation_config, mlflow_uri)
         ingestion_artifact = _build_ingestion_artifact(config_manager)
         validator = DataValidation(validation_config, ingestion_artifact)
-        artifact = validator.initiate_data_validation()
-        logger.info("Data validation completed")
-        return artifact.__dict__
-    except Exception as exc:
-        logger.exception("Data validation failed")
-        raise exc
+        return validator.initiate_data_validation()
+
+    return _run_task("data_validation", _execute)
 
 
 def run_data_transformation() -> Dict:
-    logger.info("Starting data transformation task")
-    try:
+    def _execute():
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         transform_config = config_manager.get_data_transformation_config()
@@ -125,43 +138,32 @@ def run_data_transformation() -> Dict:
         ingestion_artifact = _build_ingestion_artifact(config_manager)
         validation_artifact = _build_validation_artifact(config_manager)
         transformer = DataTransformation(transform_config, ingestion_artifact, validation_artifact)
-        artifact = transformer.initiate_data_transformation()
-        logger.info("Data transformation completed")
-        return artifact.__dict__
-    except Exception as exc:
-        logger.exception("Data transformation failed")
-        raise exc
+        return transformer.initiate_data_transformation()
+
+    return _run_task("data_transformation", _execute)
 
 
 def run_model_training() -> Dict:
-    logger.info("Starting model training task")
-    try:
+    def _execute():
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         trainer_config = config_manager.get_model_trainer_config()
         _apply_mlflow_override(trainer_config, mlflow_uri)
         data_artifact = _build_transformation_artifact(config_manager)
         trainer = ModelTrainer(trainer_config, data_artifact)
-        artifact = trainer.initiate_model_trainer()
-        logger.info("Model training completed")
-        return artifact.__dict__
-    except Exception as exc:
-        logger.exception("Model training failed")
-        raise exc
+        return trainer.initiate_model_trainer()
+
+    return _run_task("model_training", _execute)
 
 
 def run_model_evaluation() -> Dict:
-    logger.info("Starting model evaluation task")
-    try:
+    def _execute():
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         eval_config = config_manager.get_model_evaluation_config()
         _apply_mlflow_override(eval_config, mlflow_uri)
         data_artifact = _build_transformation_artifact(config_manager)
         evaluator = ModelEvaluator(eval_config, data_artifact)
-        artifact = evaluator.initiate_model_evaluation()
-        logger.info("Model evaluation completed")
-        return artifact.__dict__
-    except Exception as exc:
-        logger.exception("Model evaluation failed")
-        raise exc
+        return evaluator.initiate_model_evaluation()
+
+    return _run_task("model_evaluation", _execute)

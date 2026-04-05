@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from typing import Optional
 
+from ..core.result import ArtifactRef, MetricSet, RunContext, StageResult
+from typing import Optional
 
 @dataclass
 class DataIngestionArtifact:

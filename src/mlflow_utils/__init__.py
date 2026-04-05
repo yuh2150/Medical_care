@@ -71,3 +71,6 @@ def get_mlflow_client(mlflow):
 	except Exception as exc:  # noqa: BLE001
 		logger.warning("mlflow_client_unavailable", error=str(exc))
 		return None
+
+
+from .run_lifecycle import managed_run

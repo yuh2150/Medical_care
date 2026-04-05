@@ -115,8 +115,21 @@ def bind_request_context(request_id: Optional[str] = None, **extra: Any):
         structlog.contextvars.bind_contextvars(**extra)
 
 
+def bind_operation_context(operation: str, **extra: Any):
+    """Bind non-request scoped context (e.g., pipeline stage, worker operation)."""
+
+    payload = {"operation": operation}
+    if extra:
+        payload.update(extra)
+    structlog.contextvars.bind_contextvars(**payload)
+
+
 def clear_request_context():
-    structlog.contextvars.unbind_contextvars("request_id")
+    # Unbind only keys we own; ignore missing keys.
+    try:
+        structlog.contextvars.unbind_contextvars("request_id", "operation", "path", "method")
+    except Exception:
+        pass
     _request_id_ctx.set(None)
 
 

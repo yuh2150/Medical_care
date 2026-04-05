@@ -19,7 +19,11 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):  # type: ignore[override]
         request_id = request.headers.get(self.settings.request_id_header) or str(uuid.uuid4())
-        bind_request_context(request_id=request_id)
+        bind_request_context(
+            request_id=request_id,
+            path=request.url.path,
+            method=request.method,
+        )
 
         start = time.perf_counter()
         status_code = 500
@@ -28,7 +32,7 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             status_code = response.status_code
             response.headers.setdefault(self.settings.request_id_header, request_id)
             return response
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             status_code = 500
             self.logger.exception(
                 "request failed",

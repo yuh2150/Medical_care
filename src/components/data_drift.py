@@ -6,7 +6,8 @@ import pandas as pd
 
 from ..entity.artifact_entity import DataDriftArtifact
 from ..entity.config_entity import DataDriftConfig
-from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
+from ..mlflow_utils import log_artifacts, log_metrics, log_params
+from ..mlflow_utils.run_lifecycle import managed_run
 from ..observability.config import ObservabilitySettings
 from ..observability.logging_config import get_logger
 from ..observability.metrics import ObservabilityMetrics
@@ -62,19 +63,7 @@ class DataDriftDetector:
                 message="Data drift disabled.",
             )
 
-        mlflow = None
-        if self.config.enable_mlflow:
-            mlflow = setup_mlflow(
-                tracking_uri=self.config.mlflow_tracking_uri,
-                experiment_name=self.config.mlflow_experiment_name,
-                tags=self.config.mlflow_tags,
-            )
-        if mlflow is not None:
-            active_run = mlflow.active_run()
-            if active_run is None:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-drift")
-            else:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-drift", nested=True)
+        run_name = self.config.mlflow_run_name or "data-drift"
 
         ref_path = Path(self.config.reference_metadata_path)
         cur_path = Path(self.config.current_metadata_path)
@@ -83,7 +72,13 @@ class DataDriftDetector:
                 f"Reference or current metadata not found: {ref_path}, {cur_path}"
             )
 
-        try:
+        with managed_run(
+            enable_mlflow=self.config.enable_mlflow,
+            tracking_uri=self.config.mlflow_tracking_uri,
+            experiment_name=self.config.mlflow_experiment_name,
+            run_name=run_name,
+            tags=self.config.mlflow_tags,
+        ) as mlflow:
             ref_df = pd.read_csv(ref_path)
             cur_df = pd.read_csv(cur_path)
 
@@ -219,6 +214,3 @@ class DataDriftDetector:
                 passed=passed,
                 message="Data drift detection completed.",
             )
-        finally:
-            if mlflow is not None:
-                mlflow.end_run()

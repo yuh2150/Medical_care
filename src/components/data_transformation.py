@@ -2,7 +2,6 @@ import os
 import random
 import shutil
 import json
-from dataclasses import asdict
 from pathlib import Path
 from typing import List, Tuple
 
@@ -11,7 +10,8 @@ from PIL import Image
 
 from ..entity.artifact_entity import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
 from ..entity.config_entity import DataTransformationConfig
-from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
+from ..mlflow_utils import log_artifacts, log_metrics, log_params
+from ..mlflow_utils.run_lifecycle import managed_run
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
@@ -129,25 +129,13 @@ class DataTransformation:
 
     @trace_function("run_data_transformation", attributes={"component": "data_transformation"})
     def initiate_data_transformation(self) -> DataTransformationArtifact:
-        mlflow = None
-        if self.config.enable_mlflow:
-            mlflow = setup_mlflow(
-                tracking_uri=self.config.mlflow_tracking_uri,
-                experiment_name=self.config.mlflow_experiment_name,
-                tags=self.config.mlflow_tags,
-            )
-
-        if mlflow is not None:
-            active_run = mlflow.active_run()
-            if active_run is None:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-transformation")
-            else:
-                mlflow.start_run(
-                    run_name=self.config.mlflow_run_name or "data-transformation",
-                    nested=True,
-                )
-
-        try:
+        with managed_run(
+            enable_mlflow=self.config.enable_mlflow,
+            tracking_uri=self.config.mlflow_tracking_uri,
+            experiment_name=self.config.mlflow_experiment_name,
+            run_name=self.config.mlflow_run_name or "data-transformation",
+            tags=self.config.mlflow_tags,
+        ) as mlflow:
             if not self.validation_artifact.is_valid:
                 logger.warning(
                     "Skipping transformation because validation failed",
@@ -273,6 +261,3 @@ class DataTransformation:
                 test_manifest_path=manifests["test"],
                 message="HAM10000 data transformation completed.",
             )
-        finally:
-            if mlflow is not None:
-                mlflow.end_run()

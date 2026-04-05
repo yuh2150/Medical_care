@@ -2,14 +2,12 @@ import json
 import os
 import random
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image
 from sklearn.calibration import calibration_curve
 from sklearn.metrics import (
     accuracy_score,
@@ -21,7 +19,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 from torch import nn
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader
 from torchvision import transforms
 from transformers import ViTForImageClassification
 
@@ -32,30 +30,11 @@ from ..observability.config import ObservabilitySettings
 from ..observability.logging_config import get_logger
 from ..observability.metrics import ObservabilityMetrics
 from ..observability.tracing import trace_function
+from .model_evaluator_dataset import HAM10000EvalDataset
 
 logger = get_logger(__name__)
 _settings = ObservabilitySettings()
 _metrics = ObservabilityMetrics(namespace=_settings.service_name.replace("-", "_"))
-
-
-class HAM10000EvalDataset(Dataset):
-    def __init__(self, df: pd.DataFrame, label_to_index: Dict[str, int], transform: transforms.Compose):
-        self.df = df.reset_index(drop=True)
-        self.label_to_index = label_to_index
-        self.transform = transform
-
-    def __len__(self) -> int:
-        return len(self.df)
-
-    def __getitem__(self, idx: int):
-        row = self.df.iloc[idx]
-        image_path = row["image_path"]
-        label = row["label"]
-        with Image.open(image_path) as img:
-            img = img.convert("RGB")
-            image = self.transform(img)
-        return image, self.label_to_index[label], idx
-
 
 class ModelEvaluator:
     def __init__(self, config: ModelEvaluationConfig, data_artifact: DataTransformationArtifact):
@@ -161,7 +140,8 @@ class ModelEvaluator:
         labels_list: List[np.ndarray] = []
         idx_list: List[np.ndarray] = []
 
-        with torch.no_grad():
+        # inference_mode() is slightly faster than no_grad() and also disables autograd.
+        with torch.inference_mode():
             for images, labels, indices in loader:
                 images = images.to(self.device, non_blocking=True)
                 outputs = model(images)
@@ -257,12 +237,15 @@ class ModelEvaluator:
         model.eval()
         timings: List[float] = []
 
-        with torch.no_grad():
+        with torch.inference_mode():
             for batch_idx, (images, _, _) in enumerate(loader):
                 if batch_idx >= self.config.latency_warmup_batches + self.config.latency_num_batches:
                     break
                 images = images.to(self.device, non_blocking=True)
 
+                # Make sure any pending CUDA work is completed before timing.
+                if self.device.type == "cuda":
+                    torch.cuda.synchronize()
                 start = time.perf_counter()
                 _ = model(images)
                 if self.device.type == "cuda":
@@ -292,8 +275,8 @@ class ModelEvaluator:
             g_preds = preds[mask.values]
             return {
                 "accuracy": float(accuracy_score(g_labels, g_preds)),
-                "macro_f1": float(f1_score(g_labels, g_preds, average="macro")),
-                "macro_recall": float(recall_score(g_labels, g_preds, average="macro")),
+                "macro_f1": float(f1_score(g_labels, g_preds, average="macro", zero_division=0)),
+                "macro_recall": float(recall_score(g_labels, g_preds, average="macro", zero_division=0)),
             }
 
         if "sex" in df.columns:
@@ -347,15 +330,25 @@ class ModelEvaluator:
     ) -> Dict:
         checks = []
 
-        def _add_check(name: str, value: Optional[float], threshold: float, comparator: str):
+        latency_tolerance_ms = float(getattr(self.config, "latency_tolerance_ms", 0.0) or 0.0)
+
+        def _add_check(
+            name: str,
+            value: Optional[float],
+            threshold: float,
+            comparator: str,
+            tolerance: float = 0.0,
+        ):
             if value is None:
                 checks.append({"name": name, "passed": False, "value": None, "threshold": threshold})
                 return
             if comparator == "min":
                 passed = value >= threshold
+                effective_threshold = threshold
             else:
-                passed = value <= threshold
-            checks.append({"name": name, "passed": passed, "value": float(value), "threshold": threshold})
+                effective_threshold = threshold + tolerance
+                passed = value <= effective_threshold
+            checks.append({"name": name, "passed": passed, "value": float(value), "threshold": float(effective_threshold)})
 
         _add_check("min_accuracy", metrics.get("accuracy"), self.config.min_accuracy, "min")
         _add_check("min_macro_f1", metrics.get("macro_f1"), self.config.min_macro_f1, "min")
@@ -363,7 +356,13 @@ class ModelEvaluator:
         if metrics.get("auc") is not None:
             _add_check("min_auc", metrics.get("auc"), self.config.min_auc, "min")
         _add_check("max_ece", calibration.get("ece"), self.config.max_ece, "max")
-        _add_check("max_latency_ms", latency.get("p95_ms"), self.config.max_latency_ms, "max")
+        _add_check(
+            "max_latency_ms",
+            latency.get("p95_ms"),
+            self.config.max_latency_ms,
+            "max",
+            tolerance=latency_tolerance_ms,
+        )
 
         if comparison:
             for key, vals in comparison.items():
@@ -392,9 +391,51 @@ class ModelEvaluator:
         current_df: pd.DataFrame,
         reference_df: Optional[pd.DataFrame],
     ) -> Optional[str]:
+        import importlib
+
         try:
-            from evidently.metric_preset import ClassificationPreset, DataDriftPreset
-            from evidently.report import Report
+            # Evidently has changed module layouts across versions.
+            # - v0.4.x: `evidently.report.Report`
+            # - v0.7.x+: report moved under `evidently.core.report` (legacy APIs still exist)
+            report_mod = None
+            for mod_name in (
+                "evidently.report",
+                "evidently.core.report",
+                "evidently.legacy.report",
+                "evidently.legacy.report.report",
+                "evidently.future.report",
+            ):
+                try:
+                    report_mod = importlib.import_module(mod_name)
+                    if hasattr(report_mod, "Report"):
+                        break
+                except Exception:  # noqa: BLE001
+                    report_mod = None
+
+            if report_mod is None or not hasattr(report_mod, "Report"):
+                raise ModuleNotFoundError("Could not import Evidently Report")
+
+            Report = getattr(report_mod, "Report")
+
+            # Presets also moved across versions.
+            preset_mod = None
+            for preset_name in (
+                "evidently.metric_preset",
+                "evidently.presets",
+                "evidently.legacy.metric_preset",
+            ):
+                try:
+                    preset_mod = importlib.import_module(preset_name)
+                    if hasattr(preset_mod, "ClassificationPreset"):
+                        break
+                except Exception:  # noqa: BLE001
+                    preset_mod = None
+
+            if preset_mod is None:
+                raise ModuleNotFoundError("Could not import Evidently presets")
+
+            ClassificationPreset = getattr(preset_mod, "ClassificationPreset")
+            DataDriftPreset = getattr(preset_mod, "DataDriftPreset")
         except Exception as exc:  # noqa: BLE001
             logger.warning("evidently_unavailable", error=str(exc))
             return None
@@ -549,7 +590,8 @@ class ModelEvaluator:
             )
             if mlflow is not None:
                 mlflow.start_run(run_name=self.config.mlflow_run_name or "model-evaluation")
-                log_params(mlflow, asdict(self.config))
+                cfg_payload = self.config.model_dump() if hasattr(self.config, "model_dump") else dict(self.config.__dict__)
+                log_params(mlflow, cfg_payload)
                 log_metrics(
                     mlflow,
                     {

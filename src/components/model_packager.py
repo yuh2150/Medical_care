@@ -11,7 +11,7 @@ from ..entity.config_entity import ModelPackagingConfig
 from ..mlflow_utils import log_artifacts, log_params, setup_mlflow
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
-
+import torch.nn as nn
 logger = get_logger(__name__)
 
 

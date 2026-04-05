@@ -4,7 +4,8 @@ from typing import Optional
 
 from ..entity.artifact_entity import ModelDeploymentArtifact
 from ..entity.config_entity import ModelDeploymentConfig
-from ..mlflow_utils import get_mlflow_client, log_params, setup_mlflow
+from ..mlflow_utils import get_mlflow_client, log_params
+from ..mlflow_utils.run_lifecycle import managed_run
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
@@ -71,16 +72,16 @@ class ModelDeployer:
 
     @trace_function("run_model_deployment", attributes={"component": "model_deployer"})
     def initiate_model_deployment(self) -> ModelDeploymentArtifact:
-        mlflow = setup_mlflow(
+        with managed_run(
+            enable_mlflow=True,
             tracking_uri=self.config.mlflow_tracking_uri,
             experiment_name=self.config.mlflow_experiment_name,
+            run_name=self.config.mlflow_run_name or "model-deployment",
             tags=self.config.mlflow_tags,
-        )
-        if mlflow is None:
-            raise RuntimeError("MLflow is not available for deployment.")
+        ) as mlflow:
+            if mlflow is None:
+                raise RuntimeError("MLflow is not available for deployment.")
 
-        mlflow.start_run(run_name=self.config.mlflow_run_name or "model-deployment")
-        try:
             model_uri = self._resolve_model_uri(mlflow)
             log_params(
                 mlflow,
@@ -106,8 +107,6 @@ class ModelDeployer:
                 "manifest_path": str(manifest_path),
             }
             self.manifest_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-        finally:
-            mlflow.end_run()
 
         return ModelDeploymentArtifact(
             deployment_manifest_path=str(self.manifest_path),

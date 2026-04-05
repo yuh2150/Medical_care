@@ -7,6 +7,7 @@ from src.components.data_transformation import DataTransformation
 from src.config.configuration import ConfigurationManager
 from src.entity.artifact_entity import DataIngestionArtifact, DataValidationArtifact
 from src.logs.logger import logger
+from src.utils.artifact_sync import sync_artifacts_to_s3
 
 
 STATE_NAME = "Data Transformation"
@@ -68,6 +69,7 @@ if __name__ == "__main__":
         logger.info(f">>>>>> Stage {STATE_NAME} started <<<<<<")
         pipeline = DataTransformationTrainingPipeline()
         pipeline.main()
+        sync_artifacts_to_s3(cleanup=False)
         logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
     except Exception as e:
         logger.exception(e)

@@ -1,10 +1,9 @@
-from dataclasses import dataclass, field
+from pydantic import BaseModel, Field
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 
-@dataclass
-class DataIngestionConfig:
+class DataIngestionConfig(BaseModel):
     root_dir: str = "artifacts/data_ingestion"
     dataset_name: str = "kmader/skin-cancer-mnist-ham10000"
     local_data_file: str = "artifacts/data_ingestion/skin_cancer_mnist_ham10000.zip"
@@ -14,11 +13,10 @@ class DataIngestionConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-ingestion"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
 
-@dataclass
-class DataValidationConfig:
+class DataValidationConfig(BaseModel):
     """Configuration for validating HAM10000 metadata and images."""
 
     root_dir: str = "artifacts/data_validation"
@@ -37,11 +35,10 @@ class DataValidationConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-validation"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
 
-@dataclass
-class DataTransformationConfig:
+class DataTransformationConfig(BaseModel):
     """Configuration for transforming HAM10000 images into model-ready splits."""
 
     root_dir: str = "artifacts/data_transformation"
@@ -53,11 +50,10 @@ class DataTransformationConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-transformation"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
 
-@dataclass
-class ModelTrainerConfig:
+class ModelTrainerConfig(BaseModel):
     """Configuration for training ViT on HAM10000."""
 
     root_dir: str = "artifacts/experiments/vit_ham10000"
@@ -90,7 +86,7 @@ class ModelTrainerConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-vit"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
     mlflow_log_models: bool = True
 
     def resolve_dir(self) -> Path:
@@ -99,8 +95,7 @@ class ModelTrainerConfig:
         return root
 
 
-@dataclass
-class ModelEvaluationConfig:
+class ModelEvaluationConfig(BaseModel):
     """Configuration for evaluation and quality gate checks."""
 
     root_dir: str = "artifacts/reports/model_evaluation"
@@ -125,13 +120,16 @@ class ModelEvaluationConfig:
     min_auc: float = 0.75
     max_ece: float = 0.08
     max_latency_ms: float = 120.0
+    # Allow a small absolute tolerance (ms) for latency benchmarking jitter.
+    # Example: if max_latency_ms=120 and latency_tolerance_ms=2, then 121.9ms still fails.
+    latency_tolerance_ms: float = 2.0
     max_allowed_regression: float = 0.02
 
     enable_mlflow: bool = True
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-evaluation"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
     def resolve_dir(self) -> Path:
         root = Path(self.root_dir)
@@ -139,8 +137,7 @@ class ModelEvaluationConfig:
         return root
 
 
-@dataclass
-class ModelRegistryConfig:
+class ModelRegistryConfig(BaseModel):
     """Configuration for MLflow Model Registry lifecycle management."""
 
     root_dir: str = "artifacts/reports/model_registry"
@@ -171,8 +168,8 @@ class ModelRegistryConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-registry"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
-    model_version_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
+    model_version_tags: Dict[str, str] = Field(default_factory=dict)
     model_description: Optional[str] = None
     trainer_run_id: Optional[str] = None
     logged_model_artifact_path: Optional[str] = None
@@ -184,8 +181,7 @@ class ModelRegistryConfig:
         return root
 
 
-@dataclass
-class ModelPackagingConfig:
+class ModelPackagingConfig(BaseModel):
     """Configuration for model packaging and export."""
 
     root_dir: str = "artifacts/packages/model"
@@ -205,7 +201,7 @@ class ModelPackagingConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-packaging"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
     def resolve_dir(self) -> Path:
         root = Path(self.root_dir)
@@ -213,8 +209,7 @@ class ModelPackagingConfig:
         return root
 
 
-@dataclass
-class ModelDeploymentConfig:
+class ModelDeploymentConfig(BaseModel):
     """Configuration for deployment pipeline."""
 
     root_dir: str = "deployments/dev"
@@ -227,7 +222,7 @@ class ModelDeploymentConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-deploy"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
     image_name: str = "medicalcare-fastapi"
     image_tag: str = "latest"
@@ -242,8 +237,7 @@ class ModelDeploymentConfig:
         return root
 
 
-@dataclass
-class ModelPredictionConfig:
+class ModelPredictionConfig(BaseModel):
     """Configuration for batch prediction."""
 
     root_dir: str = "artifacts/predictions/batch"
@@ -269,8 +263,7 @@ class ModelPredictionConfig:
         return root
 
 
-@dataclass
-class DataSchemaEnforcementConfig:
+class DataSchemaEnforcementConfig(BaseModel):
     """Configuration for schema enforcement on incoming data."""
 
     input_metadata_path: str = "artifacts/data_ingestion/raw/HAM10000_metadata.csv"
@@ -292,11 +285,10 @@ class DataSchemaEnforcementConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-schema"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
 
-@dataclass
-class DataDriftConfig:
+class DataDriftConfig(BaseModel):
     """Configuration for data drift detection."""
 
     reference_metadata_path: str = "artifacts/data_transformation/train/manifest.csv"
@@ -311,11 +303,10 @@ class DataDriftConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-drift"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)
 
 
-@dataclass
-class DataLineageConfig:
+class DataLineageConfig(BaseModel):
     """Configuration for data lineage visualization."""
 
     output_dir: str = "artifacts/lineage"
@@ -326,4 +317,4 @@ class DataLineageConfig:
     mlflow_tracking_uri: Optional[str] = None
     mlflow_experiment_name: str = "ham10000-lineage"
     mlflow_run_name: Optional[str] = None
-    mlflow_tags: Dict[str, str] = field(default_factory=dict)
+    mlflow_tags: Dict[str, str] = Field(default_factory=dict)

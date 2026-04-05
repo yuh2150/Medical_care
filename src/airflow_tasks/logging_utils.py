@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Any, Dict
 
 
@@ -12,6 +13,7 @@ def get_task_logger(name: str) -> logging.Logger:
         )
         handler.setFormatter(formatter)
         logger.addHandler(handler)
+        logger.propagate = False
     logger.setLevel(logging.INFO)
     return logger
 
@@ -28,3 +30,9 @@ def log_task_failure(context: Dict[str, Any]) -> None:
         task_id,
         try_number,
     )
+
+
+def log_task_success(task_name: str, started_at: float) -> None:
+    logger = get_task_logger("airflow.task")
+    elapsed_ms = (time.perf_counter() - started_at) * 1000.0
+    logger.info("Task completed: task_name=%s duration_ms=%.2f", task_name, elapsed_ms)

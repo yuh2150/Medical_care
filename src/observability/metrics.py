@@ -2,11 +2,14 @@
 
 import time
 from typing import Optional
+import logging
 
 from fastapi import APIRouter, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest, push_to_gateway
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
+
+logger = logging.getLogger(__name__)
 
 
 class ObservabilityMetrics:
@@ -270,10 +273,13 @@ class ObservabilityMetrics:
         if not gateway_url:
             return
         grouping_key = {"instance": instance} if instance else None
-        if grouping_key:
-            push_to_gateway(gateway_url, job=job, grouping_key=grouping_key)
-        else:
-            push_to_gateway(gateway_url, job=job)
+        try:
+            if grouping_key:
+                push_to_gateway(gateway_url, job=job, grouping_key=grouping_key)
+            else:
+                push_to_gateway(gateway_url, job=job)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("pushgateway_unavailable", extra={"error": str(exc), "gateway_url": gateway_url})
 
     def router(self, path: str = "/metrics") -> APIRouter:
         router = APIRouter()

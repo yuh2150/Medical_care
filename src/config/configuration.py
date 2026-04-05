@@ -1,6 +1,12 @@
+import os
 from pathlib import Path
 from typing import Any, Dict, Iterable, Tuple
 
+import yaml
+
+from box import ConfigBox
+
+from ..core.errors import ConfigError
 from ..entity.config_entity import (
     DataIngestionConfig,
     DataLineageConfig,
@@ -15,8 +21,11 @@ from ..entity.config_entity import (
     ModelRegistryConfig,
     ModelTrainerConfig,
 )
+from ..config.pipeline_config import PipelineConfig
+from ..config.runtime_settings import RuntimeSettings
 from ..utils.common import create_directories, read_yaml
 from ..constants.constants import CONFIG_FILE_PATH, PARAMS_FILE_PATH
+from ..utils.artifacts_root import get_local_artifacts_root, rewrite_artifacts_paths
 
 
 def _as_tuple(value: Iterable[Any]) -> Tuple[Any, ...]:
@@ -27,17 +36,83 @@ def _as_dict(value: Any) -> Dict[str, Any]:
     return dict(value) if value is not None else {}
 
 
+def _load_yaml_dict(path: Path) -> Dict[str, Any]:
+    path = Path(path)
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def _deep_merge(base: Any, override: Any) -> Any:
+    if isinstance(base, dict) and isinstance(override, dict):
+        merged = dict(base)
+        for key, value in override.items():
+            merged[key] = _deep_merge(merged.get(key), value)
+        return merged
+    return override if override is not None else base
+
+
+def _load_manifest_config(config_filepath: Path, *, env_name: str) -> Dict[str, Any]:
+    """Load configs/config.yaml manifest and return merged config dict.
+
+    The manifest format:
+    - `includes`: list of yaml files relative to the manifest directory.
+    - env overrides are auto-loaded from `env/{APP_ENV}.yaml` if present.
+    """
+
+    manifest_path = Path(config_filepath)
+    manifest_dir = manifest_path.parent
+    manifest = _load_yaml_dict(manifest_path)
+    includes = manifest.get("includes") or []
+
+    merged: Dict[str, Any] = {}
+    for rel in includes:
+        rel_path = Path(str(rel))
+        cfg = _load_yaml_dict(manifest_dir / rel_path)
+        merged = _deep_merge(merged, cfg)
+
+    env_override_path = manifest_dir / "env" / f"{env_name}.yaml"
+    env_override = _load_yaml_dict(env_override_path)
+    merged = _deep_merge(merged, env_override)
+    return merged
+
+
 class ConfigurationManager:
     def __init__(
         self,
         config_filepath: Path = CONFIG_FILE_PATH,
         params_filepath: Path = PARAMS_FILE_PATH,
     ):
-        self.config = read_yaml(config_filepath)
-        self.params = read_yaml(params_filepath)
+        self.runtime_settings = RuntimeSettings.from_env()
+        self.runtime_settings.validate_or_raise()
+        env_name = self.runtime_settings.app_env.lower()
 
-        artifacts_root = getattr(self.config, "artifacts_root", "artifacts")
-        create_directories([artifacts_root])
+        # config.yaml is a manifest (includes + env overrides)
+        raw_config_dict = _load_manifest_config(config_filepath, env_name=env_name)
+        try:
+            self.typed_pipeline_config = PipelineConfig.from_dict(raw_config_dict)
+        except Exception as exc:  # noqa: BLE001
+            raise ConfigError(f"Invalid pipeline configuration: {exc}") from exc
+
+        # params.yaml stays a single file (env overrides can be provided under configs/env/{env}.yaml
+        # as `params: {...}` if needed later)
+        raw_params = read_yaml(params_filepath)
+
+        self.artifacts_local_root = get_local_artifacts_root()
+        rewritten = rewrite_artifacts_paths(raw_config_dict, local_root=self.artifacts_local_root)
+        self.config = ConfigBox(rewritten)
+
+        # Allow env overrides to supply params under `params:` in the env yaml
+        env_params = raw_config_dict.get("params") if isinstance(raw_config_dict, dict) else None
+        if env_params:
+            base_params_dict = dict(raw_params) if isinstance(raw_params, dict) else {}
+            merged_params = _deep_merge(base_params_dict, env_params)
+            self.params = ConfigBox(merged_params)
+        else:
+            self.params = raw_params
+
+        create_directories([str(self.artifacts_local_root)])
 
     def get_data_ingestion_config(self) -> DataIngestionConfig:
         config = self.config.data_ingestion
@@ -153,6 +228,7 @@ class ConfigurationManager:
             min_auc=config.min_auc,
             max_ece=config.max_ece,
             max_latency_ms=config.max_latency_ms,
+            latency_tolerance_ms=float(getattr(config, "latency_tolerance_ms", 2.0)),
             max_allowed_regression=config.max_allowed_regression,
             enable_mlflow=config.enable_mlflow,
             mlflow_tracking_uri=config.mlflow_tracking_uri,
@@ -251,6 +327,8 @@ class ConfigurationManager:
         config = self.config.model_prediction
         create_directories([config.root_dir, config.input_dir])
 
+        default_drift_report = str(self.artifacts_local_root / "drift/prediction_drift.json")
+
         return ModelPredictionConfig(
             root_dir=config.root_dir,
             input_dir=config.input_dir,
@@ -266,7 +344,7 @@ class ConfigurationManager:
             image_extensions=_as_tuple(config.image_extensions),
             reference_predictions_path=getattr(config, "reference_predictions_path", None),
             prediction_drift_report_json=getattr(
-                config, "prediction_drift_report_json", "artifacts/drift/prediction_drift.json"
+                config, "prediction_drift_report_json", default_drift_report
             ),
             prediction_drift_method=getattr(config, "prediction_drift_method", "psi"),
             prediction_drift_threshold=float(getattr(config, "prediction_drift_threshold", 0.2)),

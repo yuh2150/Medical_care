@@ -7,7 +7,6 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image
 from sklearn.metrics import classification_report, confusion_matrix, f1_score, precision_score, recall_score
 from torch import nn
 from torch.cuda.amp import GradScaler, autocast
@@ -18,30 +17,11 @@ from transformers import ViTForImageClassification
 from ..entity.artifact_entity import DataTransformationArtifact, ModelTrainerArtifact
 from ..entity.config_entity import ModelTrainerConfig
 from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
+from .model_trainer_dataset import HAM10000Dataset
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
 logger = get_logger(__name__)
-
-
-class HAM10000Dataset(Dataset):
-	def __init__(self, df: pd.DataFrame, label_to_index: Dict[str, int], transform: transforms.Compose):
-		self.df = df.reset_index(drop=True)
-		self.label_to_index = label_to_index
-		self.transform = transform
-
-	def __len__(self) -> int:
-		return len(self.df)
-
-	def __getitem__(self, idx: int):
-		row = self.df.iloc[idx]
-		image_path = row["image_path"]
-		label = row["label"]
-		with Image.open(image_path) as img:
-			img = img.convert("RGB")
-			image = self.transform(img)
-		return image, self.label_to_index[label], idx
-
 
 class ModelTrainer:
 	def __init__(self, config: ModelTrainerConfig, data_artifact: DataTransformationArtifact):
@@ -684,7 +664,7 @@ class ModelTrainer:
 							)
 						mlflow.pytorch.log_model(
 							model,
-							"model",
+							name="model",
 							signature=signature,
 							registered_model_name=self.config.model_name,
 						)

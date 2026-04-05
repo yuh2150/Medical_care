@@ -22,6 +22,9 @@ from .config import ObservabilitySettings
 
 logger = logging.getLogger(__name__)
 _settings = ObservabilitySettings()
+_requests_instrumented = False
+_logging_instrumented = False
+_fastapi_instrumented_ids = set()
 
 
 def _is_local_otlp_endpoint(endpoint: str) -> bool:
@@ -88,8 +91,15 @@ def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvi
     trace.set_tracer_provider(provider)
 
     # Auto-instrument common libraries
-    LoggingInstrumentor().instrument(set_logging_format=False)
-    RequestsInstrumentor().instrument()
+    global _logging_instrumented
+    global _requests_instrumented
+
+    if not _logging_instrumented:
+        LoggingInstrumentor().instrument(set_logging_format=False)
+        _logging_instrumented = True
+    if not _requests_instrumented:
+        RequestsInstrumentor().instrument()
+        _requests_instrumented = True
 
     return provider
 
@@ -100,11 +110,15 @@ def instrument_fastapi_app(app, tracer_provider: Optional[TracerProvider] = None
     settings = settings or _settings or ObservabilitySettings()
     provider = tracer_provider or trace.get_tracer_provider()
     try:
+        app_id = id(app)
+        if app_id in _fastapi_instrumented_ids:
+            return
         FastAPIInstrumentor.instrument_app(
             app,
             tracer_provider=provider,
             excluded_urls=settings.metrics_path,
         )
+        _fastapi_instrumented_ids.add(app_id)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Failed to instrument FastAPI app: %s", exc)
 
@@ -115,12 +129,12 @@ def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[st
     attributes = attributes or {}
 
     def decorator(fn: Callable):
-        tracer = trace.get_tracer(_settings.service_name)
         name = span_name or fn.__name__
 
         if inspect.iscoroutinefunction(fn):
             @wraps(fn)
             async def async_wrapper(*args, **kwargs):
+                tracer = trace.get_tracer(_settings.service_name)
                 with tracer.start_as_current_span(name) as span:
                     for key, value in attributes.items():
                         span.set_attribute(key, value)
@@ -136,6 +150,7 @@ def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[st
 
         @wraps(fn)
         def sync_wrapper(*args, **kwargs):
+            tracer = trace.get_tracer(_settings.service_name)
             with tracer.start_as_current_span(name) as span:
                 for key, value in attributes.items():
                     span.set_attribute(key, value)

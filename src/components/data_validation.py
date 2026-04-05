@@ -8,9 +8,11 @@ from PIL import Image, UnidentifiedImageError
 
 from ..entity.artifact_entity import DataIngestionArtifact, DataValidationArtifact
 from ..entity.config_entity import DataValidationConfig
-from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
+from ..mlflow_utils import log_artifacts, log_metrics, log_params
+from ..mlflow_utils.run_lifecycle import managed_run
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
+from ..utils.artifacts_root import get_local_artifacts_root
 
 logger = get_logger(__name__)
 
@@ -186,9 +188,10 @@ class DataValidation:
 
     @trace_function("validate_split_leakage")
     def _validate_split_leakage(self) -> Dict[str, Any]:
-        train_manifest = Path("artifacts/data_transformation/train/manifest.csv")
-        val_manifest = Path("artifacts/data_transformation/val/manifest.csv")
-        test_manifest = Path("artifacts/data_transformation/test/manifest.csv")
+        root = get_local_artifacts_root()
+        train_manifest = root / "data_transformation/train/manifest.csv"
+        val_manifest = root / "data_transformation/val/manifest.csv"
+        test_manifest = root / "data_transformation/test/manifest.csv"
         manifests = {
             "train": train_manifest,
             "val": val_manifest,
@@ -230,25 +233,13 @@ class DataValidation:
 
     @trace_function("run_data_validation", attributes={"component": "data_validation"})
     def initiate_data_validation(self) -> DataValidationArtifact:
-        mlflow = None
-        if self.config.enable_mlflow:
-            mlflow = setup_mlflow(
-                tracking_uri=self.config.mlflow_tracking_uri,
-                experiment_name=self.config.mlflow_experiment_name,
-                tags=self.config.mlflow_tags,
-            )
-
-        if mlflow is not None:
-            active_run = mlflow.active_run()
-            if active_run is None:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "data-validation")
-            else:
-                mlflow.start_run(
-                    run_name=self.config.mlflow_run_name or "data-validation",
-                    nested=True,
-                )
-
-        try:
+        with managed_run(
+            enable_mlflow=self.config.enable_mlflow,
+            tracking_uri=self.config.mlflow_tracking_uri,
+            experiment_name=self.config.mlflow_experiment_name,
+            run_name=self.config.mlflow_run_name or "data-validation",
+            tags=self.config.mlflow_tags,
+        ) as mlflow:
             metadata_path = self.ingestion_artifact.metadata_csv_path
             if not os.path.exists(metadata_path):
                 raise FileNotFoundError(f"Metadata CSV not found: {metadata_path}")
@@ -373,6 +364,3 @@ class DataValidation:
                 is_valid=is_valid,
                 message="HAM10000 data validation completed.",
             )
-        finally:
-            if mlflow is not None:
-                mlflow.end_run()

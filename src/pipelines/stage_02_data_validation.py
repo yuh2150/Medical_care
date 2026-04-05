@@ -4,6 +4,7 @@ from src.components.data_ingestion import DataIngestion
 from src.components.data_validation import DataValidation
 from src.config.configuration import ConfigurationManager
 from src.logs.logger import logger
+from src.utils.artifact_sync import sync_artifacts_to_s3
 
 
 STATE_NAME = "Data Validation"
@@ -32,6 +33,7 @@ if __name__ == "__main__":
         logger.info(f">>>>>> Stage {STATE_NAME} started <<<<<<")
         pipeline = DataValidationTrainingPipeline()
         pipeline.main()
+        sync_artifacts_to_s3(cleanup=False)
         logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
     except Exception as e:
         logger.exception(e)

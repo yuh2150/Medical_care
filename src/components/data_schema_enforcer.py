@@ -6,7 +6,8 @@ import pandas as pd
 
 from ..entity.artifact_entity import DataSchemaEnforcementArtifact
 from ..entity.config_entity import DataSchemaEnforcementConfig
-from ..mlflow_utils import log_artifacts, log_metrics, log_params, setup_mlflow
+from ..mlflow_utils import log_artifacts, log_metrics, log_params
+from ..mlflow_utils.run_lifecycle import managed_run
 from ..observability.logging_config import get_logger
 from ..observability.tracing import trace_function
 
@@ -65,21 +66,13 @@ class DataSchemaEnforcer:
 
     @trace_function("run_schema_enforcement", attributes={"component": "schema_enforcement"})
     def run(self) -> DataSchemaEnforcementArtifact:
-        mlflow = None
-        if self.config.enable_mlflow:
-            mlflow = setup_mlflow(
-                tracking_uri=self.config.mlflow_tracking_uri,
-                experiment_name=self.config.mlflow_experiment_name,
-                tags=self.config.mlflow_tags,
-            )
-        if mlflow is not None:
-            active_run = mlflow.active_run()
-            if active_run is None:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "schema-enforcement")
-            else:
-                mlflow.start_run(run_name=self.config.mlflow_run_name or "schema-enforcement", nested=True)
-
-        try:
+        with managed_run(
+            enable_mlflow=self.config.enable_mlflow,
+            tracking_uri=self.config.mlflow_tracking_uri,
+            experiment_name=self.config.mlflow_experiment_name,
+            run_name=self.config.mlflow_run_name or "schema-enforcement",
+            tags=self.config.mlflow_tags,
+        ) as mlflow:
             input_path = Path(self.config.input_metadata_path)
             if not input_path.exists():
                 raise FileNotFoundError(f"Input metadata not found: {input_path}")
@@ -137,6 +130,3 @@ class DataSchemaEnforcer:
                 passed=bool(passed),
                 message="Schema enforcement completed.",
             )
-        finally:
-            if mlflow is not None:
-                mlflow.end_run()
