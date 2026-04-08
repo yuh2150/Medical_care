@@ -41,3 +41,14 @@ class ArtifactIOError(DomainError):
 class QualityGateError(DomainError):
     def __init__(self, message: str, *, cause: Optional[Exception] = None):
         super().__init__(message, code=ErrorCode.QUALITY_GATE_FAILED, cause=cause)
+        
+class StorageError(Exception):
+    """Raised when object storage operations fail."""
+
+
+class InvalidStoragePathError(StorageError):
+    """Raised when an S3/MinIO path is invalid."""
+
+
+class EmbeddingInitializationError(Exception):
+    """Raised when tokenizer or embedding model initialization fails."""

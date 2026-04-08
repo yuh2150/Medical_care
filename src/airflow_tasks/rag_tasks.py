@@ -4,8 +4,8 @@ import time
 from typing import Dict, Optional
 
 from src.airflow_tasks.logging_utils import get_task_logger, log_task_success
-from src.rag.core.settings import RagSettings
-from src.rag.pipeline.ingestion_service import RagIngestionService
+from src.rags.orchestration.ingestion_entrypoint import build_request
+from src.rags.services.rag_ingestion_service import RagIngestionService
 
 
 logger = get_task_logger(__name__)
@@ -20,21 +20,19 @@ def run_rag_ingestion(document_id: Optional[str] = None, batch_size: Optional[in
     started = time.perf_counter()
     logger.info("Starting RAG ingestion task")
     try:
-        settings = RagSettings.from_config()
-        service = RagIngestionService(settings=settings)
+        params: dict = {}
+        if batch_size is not None:
+            params["batch_size"] = batch_size
 
+        # Document-level incremental ingestion is not yet implemented in src/rags.
         if document_id:
-            result = service.ingest_document(document_id)
-            payload = {
-                "status": result.status,
-                "document_id": result.document_id,
-                "num_chunks": result.num_chunks,
-                "source_uri": result.source_uri,
-            }
-            log_task_success("rag_ingestion_document", started)
-            return payload
+            logger.warning(
+                "document_id parameter is currently ignored by src/rags ingestion: %s",
+                document_id,
+            )
 
-        payload = service.ingest_pending(batch_size=batch_size)
+        request = build_request(params)
+        payload = RagIngestionService().run(request=request)
         log_task_success("rag_ingestion_batch", started)
         return payload
     except Exception:
