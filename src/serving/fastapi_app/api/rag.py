@@ -5,8 +5,8 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 
 from observability.logging_config import get_logger
-from src.rags.orchestration.ingestion_entrypoint import build_request
-from src.rags.services.rag_ingestion_service import RagIngestionService
+from src.agents.rags.orchestration.ingestion_entrypoint import build_request
+from src.agents.rags.services.rag_ingestion_service import RagIngestionService
 from serving.fastapi_app.dependencies.auth import auth_guard, internal_auth_guard
 from serving.fastapi_app.schemas.rag import (
     RagChatRequest,

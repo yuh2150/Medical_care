@@ -4,7 +4,7 @@ import logging
 from functools import wraps
 from typing import List, Any, Optional
 from langchain_redis import RedisSemanticCache
-from src.rags.infrastructure.embeddings.embeddings import embedding_service
+from src.agents.rags.infrastructure.embeddings.embeddings import embedding_service
 from src.utils.text_processing import build_context
 from langchain_core.outputs import Generation
 import json

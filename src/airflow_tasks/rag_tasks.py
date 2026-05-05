@@ -4,8 +4,8 @@ import time
 from typing import Dict, Optional
 
 from src.airflow_tasks.logging_utils import get_task_logger, log_task_success
-from src.rags.orchestration.ingestion_entrypoint import build_request
-from src.rags.services.rag_ingestion_service import RagIngestionService
+from src.agents.rags.orchestration.ingestion_entrypoint import build_request
+from src.agents.rags.services.rag_ingestion_service import RagIngestionService
 
 
 logger = get_task_logger(__name__)
