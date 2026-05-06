@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional
 
-from src.rag.storage.minio_client import MinioStorageClient
+from src.agents.rags.storage.minio_client import MinioStorageClient
 from src.rag.vectorstores.qdrant_store import QdrantConfig
 
 

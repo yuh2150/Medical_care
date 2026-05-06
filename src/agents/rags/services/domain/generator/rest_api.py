@@ -1,10 +1,11 @@
 from langchain_core.messages import SystemMessage
-from src.cache.semantic_cache import semantic_cache_llms
+from src.agents.rags.cache.semantic_cache import semantic_cache_llms
 from src.agents.rags.utils.text_processing import build_context
 from .base import BaseGeneratorService
 from langfuse import observe
-from src.rags.utils import logger
+from src.agents.rags.utils.logger import get_logger
 
+logger = get_logger(__name__)
 
 class RestApiGeneratorService(BaseGeneratorService):
     """Generator service dành cho REST API"""
@@ -108,7 +109,7 @@ class RestApiGeneratorService(BaseGeneratorService):
         return answer
 
     @observe(name="generate_rest_api")
-    async def generate_rest_api(
+    async def generate(
         self,
         question: str,
         chat_history: list[dict],

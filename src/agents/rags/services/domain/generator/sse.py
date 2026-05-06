@@ -1,9 +1,10 @@
 from .base import BaseGeneratorService
-from src.rags.utils import logger
+from src.agents.rags.utils.logger import get_logger
 from src.agents.rags.utils.text_processing import build_context
 from langchain_core.messages import AIMessage, SystemMessage
-from src.cache.semantic_cache import semantic_cache_llms
+from src.agents.rags.cache.semantic_cache import semantic_cache_llms
 
+logger = get_logger(__name__)
 
 class SSEGeneratorService(BaseGeneratorService):
     """Generator service dành cho SSE với streaming response và RAG integration"""

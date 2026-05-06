@@ -1,4 +1,4 @@
-from src.cache.semantic_cache import semantic_cache_llms
+from src.agents.rags.cache.semantic_cache import semantic_cache_llms
 from src.agents.rags.services.domain.generator import RestApiGeneratorService, SSEGeneratorService
 from src.agents.rags.services.domain.summarize import SummarizeService
 from langchain.tools import StructuredTool
@@ -7,17 +7,19 @@ from src.config.rag_settings import SETTINGS
 from src.agents.rags.infrastructure.vector_stores.chroma_client import ChromaClientService
 from src.agents.rags.schemas.domain.retrieval import SearchArgs
 
-from langfuse import observe
 from langfuse.langchain import CallbackHandler
 from langfuse import get_client
-import uuid
 from nemoguardrails import LLMRails
 import json
+import asyncio
+from cachetools import TTLCache
 from src.agents.rags.utils.text_processing import is_guardrails_error
-from logging import getLogger
+from src.agents.rags.utils.logger import get_logger
 
-logger = getLogger(__name__)
+logger = get_logger(__name__)
 
+# TTL Cache for session history (e.g., 5 mins TTL, up to 1000 sessions)
+session_history_cache = TTLCache(maxsize=1000, ttl=300)
 
 class Rag:
     def __init__(self):
@@ -25,9 +27,6 @@ class Rag:
         self.chroma_client = ChromaClientService()
         self.langfuse_handler = CallbackHandler()
         self.langfuse = get_client()
-
-        # Không cần in-memory storage nữa vì sẽ lấy từ Langfuse
-        # self.session_histories: dict[str, list[dict]] = {}
 
         # Define search tool
         self.search_tool = StructuredTool.from_function(
@@ -66,49 +65,59 @@ class Rag:
             langfuse_handler=self.langfuse_handler,
         )
 
-    def get_session_history(self, session_id: str | None = None) -> list[dict]:
-        """Lấy chat history từ Langfuse dựa trên cấu trúc trace thực tế."""
+    async def get_session_history(self, session_id: str | None = None) -> list[dict]:
+        """Lấy chat history từ Langfuse dựa trên cấu trúc trace thực tế. Async wrapper."""
         if not session_id:
             return []
 
+        # Check in-memory cache first to prevent frequent DB hits
+        if session_id in session_history_cache:
+            return session_history_cache[session_id]
+
         try:
-            # Lấy traces từ Langfuse
-            traces_in_session = self.langfuse.api.trace.list(
-                session_id=session_id, limit=100
-            )
-
-            # Sắp xếp theo thời gian
-            sorted_traces = sorted(traces_in_session.data, key=lambda x: x.timestamp)
-            chat_history = []
-
-            for trace in sorted_traces:
-                ai_answer = ""
-                user_question = ""
-
-                if isinstance(trace.output, str):
-                    ai_answer = trace.output
-                elif isinstance(trace.output, dict):
-                    ai_answer = trace.output.get("content", "") or trace.output.get(
-                        "response", ""
-                    )
-
-                if isinstance(trace.input, dict):
-                    user_question = trace.input.get("question", "")
-
-                if user_question and ai_answer:
-                    chat_history.extend(
-                        [
+            # Run the synchronous Langfuse API call in a thread pool
+            def _fetch_history():
+                traces_in_session = self.langfuse.api.trace.list(
+                    session_id=session_id, limit=20  # Reduced from 100
+                )
+                sorted_traces = sorted(traces_in_session.data, key=lambda x: x.timestamp)
+                chat_history = []
+                for trace in sorted_traces:
+                    ai_answer = ""
+                    user_question = ""
+                    if isinstance(trace.output, str):
+                        ai_answer = trace.output
+                    elif isinstance(trace.output, dict):
+                        ai_answer = trace.output.get("content", "") or trace.output.get("response", "")
+                    if isinstance(trace.input, dict):
+                        user_question = trace.input.get("question", "")
+                    if user_question and ai_answer:
+                        chat_history.extend([
                             {"role": "user", "content": user_question},
                             {"role": "assistant", "content": ai_answer},
-                        ]
-                    )
+                        ])
+                max_pairs = 6
+                return chat_history[-(max_pairs * 2):]
 
-            max_pairs = 6
-            return chat_history[-(max_pairs * 2) :]
+            chat_history = await asyncio.to_thread(_fetch_history)
+            
+            # Update cache
+            session_history_cache[session_id] = chat_history
+            return chat_history
 
         except Exception as e:
-            print(f"Error fetching chat history from Langfuse: {e}")
+            logger.error(f"Error fetching chat history from Langfuse: {e}")
             return []
+            
+    def _build_guardrails_messages(self, question: str, session_id: str, user_id: str) -> list[dict]:
+        """Tạo context messages chung cho guardrails"""
+        return [
+            {
+                "role": "context",
+                "content": {"session_id": session_id, "user_id": user_id},
+            },
+            {"role": "user", "content": question},
+        ]
 
     @semantic_cache_llms.cache(namespace="pre-cache")
     async def get_response(
@@ -124,18 +133,12 @@ class Rag:
         ) as span:
             self.langfuse.update_current_trace(session_id=session_id, user_id=user_id)
 
-            chat_history = self.get_session_history(session_id)
-            print("chat_history is ", chat_history)
+            chat_history = await self.get_session_history(session_id)
+            logger.info(f"Retrieved chat history length: {len(chat_history)}")
 
             # ———— Nếu có Guardrails thì dùng nó ————
             if guardrails:
-                messages = [
-                    {
-                        "role": "context",
-                        "content": {"session_id": session_id, "user_id": user_id},
-                    },
-                    {"role": "user", "content": question},
-                ]
+                messages = self._build_guardrails_messages(question, session_id, user_id)
                 # Guardrails tự động chạy input→dialog→output rails
                 # KHÔNG trace guardrails.generate_async để tránh lưu config phức tạp
                 result = await guardrails.generate_async(prompt=messages)
@@ -174,17 +177,11 @@ class Rag:
             input={"question": question, "session_id": session_id, "user_id": user_id},
         ) as span:
             self.langfuse.update_current_trace(session_id=session_id, user_id=user_id)
-            chat_history = self.get_session_history(session_id)
+            chat_history = await self.get_session_history(session_id)
 
             # ———— CHECK INPUT RAILS TRƯỚC KHI GỌI LLM ————
             if guardrails:
-                messages = [
-                    {
-                        "role": "context",
-                        "content": {"session_id": session_id, "user_id": user_id},
-                    },
-                    {"role": "user", "content": question},
-                ]
+                messages = self._build_guardrails_messages(question, session_id, user_id)
 
                 # Chỉ check input rails
                 input_check_result = await guardrails.generate_async(
@@ -194,7 +191,7 @@ class Rag:
 
                 # Access the response attribute which contains the list of messages
                 response_messages = input_check_result.response
-                print(f"Response messages: {response_messages}")
+                logger.info(f"Response messages: {response_messages}")
 
                 # Check if there's an assistant message indicating blocking
                 assistant_message = None
@@ -220,13 +217,8 @@ class Rag:
                         break
 
                 # Input bị alter, dùng input đã được alter : Chỉ khi bật Private AI Integration thì mới dùng input đã được alter
-                # Tham khảo tại: https://docs.nvidia.com/nemo/guardrails/latest/user-guides/community/privateai.html
                 if user_message_content and user_message_content != question:
-                    # Input đã bị thay đổi (altered), ví dụ PII masking
-                    # Cập nhật `question` để dùng cho các bước sau
-                    print(
-                        f"Input altered from '{question}' to '{user_message_content}'"
-                    )
+                    logger.info(f"Input altered from '{question}' to '{user_message_content}'")
                     question = user_message_content
 
             # Tạo async generator cho external LLM streaming
@@ -234,7 +226,7 @@ class Rag:
                 """External generator sử dụng generator_service để tạo tokens"""
                 async for message in self.sse_generator_service.generate_stream(
                     question=question,
-                    chat_history=chat_history.copy(),  # Xài copy để tránh không edit vào chat_history gốc, để mỗi req đến ta chỉ lưu response cuối cùng
+                    chat_history=chat_history.copy(),
                     session_id=session_id,
                     user_id=user_id,
                 ):
@@ -242,13 +234,7 @@ class Rag:
 
             # ———— Nếu có Guardrails thì dùng external generator ————
             if guardrails:
-                messages = [
-                    {
-                        "role": "context",
-                        "content": {"session_id": session_id, "user_id": user_id},
-                    },
-                    {"role": "user", "content": question},
-                ]
+                messages = self._build_guardrails_messages(question, session_id, user_id)
 
                 is_blocked = False
                 full_response = ""
@@ -264,24 +250,14 @@ class Rag:
                     # Check if this chunk indicates blocking
                     if is_guardrails_error(chunk):
                         is_blocked = True
-                        # Send a clean error message instead
                         error_message = "I'm sorry, but I cannot provide a response to that request."
                         yield f"{json.dumps(error_message)}\n\n"
                         break
                     else:
                         yield f"{json.dumps(chunk)}\n\n"
 
-                # Only save to history if not blocked
                 if not is_blocked:
-                    # self._save_to_session_history(session_id, question, full_response) # Removed as per new_code
                     span.update(output=full_response)
-                    # Kiểm tra và tóm tắt lịch sử nếu cần (chạy sau khi response xong)
-                    # current_history = self.get_session_history(session_id) # Removed as per new_code
-                    # if len(current_history) >= 4: # Removed as per new_code
-                    #     summarized_history = await self.summarize_service._summarize_and_truncate_history( # Removed as per new_code
-                    #         chat_history=current_history, keep_last=2 # Removed as per new_code
-                    #     ) # Removed as per new_code
-                    #     self.session_histories[session_id] = summarized_history # Removed as per new_code
                 else:
                     span.update(output="Request blocked by guardrails")
                 return
@@ -294,18 +270,7 @@ class Rag:
                 full_response += message
                 yield f"{json.dumps(message)}\n\n"
 
-            # Save conversation sau khi stream xong
-            # self._save_to_session_history(session_id, question, full_response) # Removed as per new_code
             span.update(output=full_response)
-            # Kiểm tra và tóm tắt lịch sử nếu cần (chạy sau khi response xong)
-            # current_history = self.get_session_history(session_id) # Removed as per new_code
-            # if len(current_history) >= 4: # Removed as per new_code
-            #     summarized_history = ( # Removed as per new_code
-            #         await self.summarize_service._summarize_and_truncate_history( # Removed as per new_code
-            #             chat_history=current_history, keep_last=2 # Removed as per new_code
-            #         ) # Removed as per new_code
-            #     ) # Removed as per new_code
-            #     self.session_histories[session_id] = summarized_history # Removed as per new_code
 
 
 rag_service = Rag()

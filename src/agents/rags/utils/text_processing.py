@@ -1,14 +1,27 @@
+import hashlib
 from typing import List
 from langchain_core.messages import BaseMessage, ToolMessage
 
+
+def deduplicate_chunks(chunks: List[str]) -> List[str]:
+    """Deduplicate chunks by content hash."""
+    seen = set()
+    unique_chunks = []
+    for chunk in chunks:
+        chunk_hash = hashlib.md5(chunk.encode("utf-8")).hexdigest()
+        if chunk_hash not in seen:
+            seen.add(chunk_hash)
+            unique_chunks.append(chunk)
+    return unique_chunks
 
 def build_context(messages: List[BaseMessage]) -> str:
     tool_chunks = []
     for m in messages:
         if isinstance(m, ToolMessage):
             tool_chunks.append(str(m.content))
-
-    context_str = "\n\n--- Retrieved Documents ---\n\n".join(tool_chunks)
+    
+    unique_chunks = deduplicate_chunks(tool_chunks)
+    context_str = "\n\n--- Retrieved Documents ---\n\n".join(unique_chunks)
     return context_str
 
 
