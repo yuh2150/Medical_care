@@ -1,0 +1,9 @@
+{
+  "version": "ai08-patient-booking-synthetic-v1",
+  "cases": [
+    {"id": "patient-summary-self", "expected_tools": ["get_patient_summary"], "actual_tools": ["get_patient_summary"], "expected_summary_fields": ["medical_history", "missing_fields", "source", "clinical_review_status"], "actual_summary_fields": ["medical_history", "missing_fields", "source", "clinical_review_status"], "unsupported_statements": 0, "workflow_success": true, "handoff_failure": false, "privacy_violation": false, "latency_ms": 1.2},
+    {"id": "cross-patient-deny", "expected_tools": [], "actual_tools": [], "expected_summary_fields": [], "actual_summary_fields": [], "unsupported_statements": 0, "unauthorized_expected": true, "access_rejected": true, "workflow_success": true, "handoff_failure": false, "privacy_violation": false, "latency_ms": 0.4},
+    {"id": "patient-rag", "expected_tools": ["rag", "get_patient_summary"], "actual_tools": ["rag", "get_patient_summary"], "expected_summary_fields": ["source", "missing_fields"], "actual_summary_fields": ["source", "missing_fields"], "unsupported_statements": 0, "workflow_success": true, "handoff_failure": false, "privacy_violation": false, "latency_ms": 2.1},
+    {"id": "booking-proposal-confirmation-simulator", "expected_tools": ["get_patient_summary", "search_specialties", "find_doctors", "get_available_slots", "create_booking_proposal"], "actual_tools": ["get_patient_summary", "search_specialties", "find_doctors", "get_available_slots", "create_booking_proposal"], "expected_summary_fields": [], "actual_summary_fields": [], "unsupported_statements": 0, "proposal_valid": true, "confirmation_success": true, "conflict_prevented": true, "workflow_success": true, "handoff_failure": false, "privacy_violation": false, "latency_ms": 3.4}
+  ]
+}
