@@ -1,5 +1,6 @@
 import time
 import uuid
+
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 
@@ -32,21 +33,19 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
             status_code = response.status_code
             response.headers.setdefault(self.settings.request_id_header, request_id)
             return response
-        except Exception:  # noqa: BLE001
+        except Exception as exc:
             status_code = 500
-            self.logger.exception(
+            self.logger.error(
                 "request failed",
                 request_id=request_id,
                 path=request.url.path,
                 method=request.method,
+                error_type=type(exc).__name__,
             )
             raise
         finally:
             duration = time.perf_counter() - start
-            if self.metrics and self.settings.metrics_enabled:
-                if request.scope.get("_observability_http_recorded"):
-                    clear_request_context()
-                    return
+            if self.metrics and self.settings.metrics_enabled and not request.scope.get("_observability_http_recorded"):
                 request.scope["_observability_http_recorded"] = True
                 route = request.scope.get("route")
                 path = getattr(route, "path", request.url.path)

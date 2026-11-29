@@ -1,8 +1,8 @@
 """Prometheus metrics helpers and FastAPI middleware."""
 
-import time
-from typing import Optional
 import logging
+import time
+from typing import ClassVar
 
 from fastapi import APIRouter, Response
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest, push_to_gateway
@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 class ObservabilityMetrics:
-    _instances = {}
+    _instances: ClassVar[dict[str, "ObservabilityMetrics"]] = {}
 
     def __new__(cls, namespace: str = "ml_service"):
         if namespace in cls._instances:
@@ -75,6 +75,18 @@ class ObservabilityMetrics:
             ["model_name", "model_alias", "label", "service"],
             namespace=namespace,
             buckets=(0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 0.9, 0.95, 0.99),
+        )
+        self.vision_outcome = Counter(
+            "vision_outcome_total",
+            "Trustworthy vision outcomes without image or subject identifiers",
+            ["outcome", "service"],
+            namespace=namespace,
+        )
+        self.vision_explanation = Counter(
+            "vision_explanation_total",
+            "Vision explanation generation outcomes",
+            ["status", "service"],
+            namespace=namespace,
         )
 
         # Model performance (offline/async evaluation)
@@ -179,7 +191,7 @@ class ObservabilityMetrics:
         model_name: str,
         label: str,
         service: str,
-        confidence: Optional[float] = None,
+        confidence: float | None = None,
         model_alias: str = "unknown",
     ):
         self.prediction_counter.labels(
@@ -211,16 +223,20 @@ class ObservabilityMetrics:
                 service=service,
             ).inc(value)
 
+    def record_vision_outcome(self, *, outcome: str, explanation_status: str, service: str) -> None:
+        self.vision_outcome.labels(outcome=outcome, service=service).inc()
+        self.vision_explanation.labels(status=explanation_status, service=service).inc()
+
     def set_model_performance(
         self,
         model_name: str,
         service: str,
         *,
         model_alias: str = "unknown",
-        accuracy: Optional[float] = None,
-        macro_f1: Optional[float] = None,
-        macro_recall: Optional[float] = None,
-        topk_accuracy: Optional[float] = None,
+        accuracy: float | None = None,
+        macro_f1: float | None = None,
+        macro_recall: float | None = None,
+        topk_accuracy: float | None = None,
     ):
         if accuracy is not None:
             self.model_accuracy.labels(model_name=model_name, model_alias=model_alias, service=service).set(accuracy)
@@ -269,7 +285,7 @@ class ObservabilityMetrics:
             1.0 if passed else 0.0
         )
 
-    def push_metrics(self, gateway_url: Optional[str], job: str, instance: Optional[str] = None):
+    def push_metrics(self, gateway_url: str | None, job: str, instance: str | None = None):
         if not gateway_url:
             return
         grouping_key = {"instance": instance} if instance else None
@@ -302,18 +318,17 @@ class ObservabilityMetrics:
                     status_code = response.status_code
                     return response
                 finally:
-                    if request.scope.get("_observability_http_recorded"):
-                        return
-                    request.scope["_observability_http_recorded"] = True
-                    duration = time.perf_counter() - start
-                    route = request.scope.get("route")
-                    path = getattr(route, "path", request.url.path)
-                    metrics.observe_request(
-                        method=request.method,
-                        path=path,
-                        status_code=status_code,
-                        duration=duration,
-                        service=service_name,
-                    )
+                    if not request.scope.get("_observability_http_recorded"):
+                        request.scope["_observability_http_recorded"] = True
+                        duration = time.perf_counter() - start
+                        route = request.scope.get("route")
+                        path = getattr(route, "path", request.url.path)
+                        metrics.observe_request(
+                            method=request.method,
+                            path=path,
+                            status_code=status_code,
+                            duration=duration,
+                            service=service_name,
+                        )
 
         return MetricsMiddleware

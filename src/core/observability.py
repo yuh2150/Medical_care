@@ -4,9 +4,9 @@ from dataclasses import dataclass
 from time import perf_counter
 from typing import Dict, Optional
 
-from ..observability.config import ObservabilitySettings
-from ..observability.logging_config import get_logger
-from ..observability.metrics import ObservabilityMetrics
+from medical_ai.platform.observability.config import ObservabilitySettings
+from medical_ai.platform.observability.logging_config import get_logger
+from medical_ai.platform.observability.metrics import ObservabilityMetrics
 
 
 @dataclass(slots=True)
