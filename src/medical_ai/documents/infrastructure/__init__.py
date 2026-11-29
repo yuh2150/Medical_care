@@ -1,0 +1,1 @@
+"""Document analysis persistence adapters."""
