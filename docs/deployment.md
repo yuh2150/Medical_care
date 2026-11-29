@@ -33,7 +33,7 @@ Truy cap Airflow: http://localhost:8080
 
 ```bash
 set PYTHONPATH=src
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+uvicorn medical_ai.api.main:app --host 0.0.0.0 --port 8000
 ```
 
 Env thong dung:
@@ -57,12 +57,34 @@ Hop dong bien moi truong dung chung:
 - Local artifacts canonical: ARTIFACTS_LOCAL_ROOT
 - Alias tuong thich: APP_DATABASE_URL, APP_ARTIFACTS_ROOT, MINIO_* (fallback cho S3_*)
 
+## Database migrations
+
+Schema được nâng cấp theo các version SQL trong `src/medical_ai/platform/persistence/versions/`.
+Chạy trước khi triển khai API/worker (với `DATABASE_URL` trỏ tới DB đích):
+
+```bash
+python -m medical_ai.platform.persistence.migrations
+```
+
+Runner ghi version vào `schema_migrations` và bỏ qua version đã áp dụng. `DATABASE_INIT_ON_STARTUP=true`
+cho phép API tự chạy cùng runner lúc khởi động; trên production nên chạy lệnh migration trong bước deploy
+và đặt `DATABASE_INIT_ON_STARTUP=false`. Job cũ không có `owner_id`/`tenant_id` sẽ không truy cập được qua API;
+cần đối soát danh tính thực trước khi backfill, tuyệt đối không gán owner mặc định.
+
 ## Local: Celery worker
 
 ```bash
 set PYTHONPATH=src
-celery -A serving.batch.worker.celery_app worker -l info
+celery -A medical_ai.workers.worker.celery_app worker -l info
+celery -A medical_ai.workers.worker.celery_app beat -l info
 ```
+
+P1.1: migration `0004_job_delivery.sql` tạo outbox cùng transaction với job. Chỉ chạy
+migration trên DB đã xác minh trước khi chạy API/worker phiên bản mới. Beat phải chạy
+đúng một instance để quét outbox mỗi 15 giây, khôi phục job quá hạn và gửi lại message
+chưa được worker nhận. Trong Helm, bật `celery.enabled=true` sau khi xác nhận migration;
+mặc định chart để `false`. Theo dõi số job `queued`/`running` quá hạn và outbox `failed`.
+Job `failed` sau retry hữu hạn cần điều tra và redrive thủ công có kiểm soát.
 
 Broker/Backend mac dinh:
 

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: medicalcare-mlops
+description: Medical Care API serving chart
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

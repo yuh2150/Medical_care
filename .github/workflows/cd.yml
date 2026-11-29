@@ -8,7 +8,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
-  CHART_PATH: infra/helm/medicalcare-mlops
+  CHART_PATH: infrastructure/helm/medicalcare-mlops
 
 jobs:
   build-and-deploy-staging:
@@ -35,7 +35,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: infra/docker/fastapi.Dockerfile
+          file: infrastructure/docker/fastapi.Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:staging-${{ github.sha }}
@@ -100,7 +100,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: infra/docker/fastapi.Dockerfile
+          file: infrastructure/docker/fastapi.Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:prod-${{ github.ref_name }}

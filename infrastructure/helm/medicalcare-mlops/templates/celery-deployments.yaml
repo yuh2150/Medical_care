@@ -1,0 +1,40 @@
+{{- if .Values.celery.enabled }}
+{{- range $kind := list "worker" "beat" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "medicalcare.fullname" $ }}-celery-{{ $kind }}
+  labels:
+    {{- include "medicalcare.labels" $ | nindent 4 }}
+spec:
+  replicas: {{ if eq $kind "beat" }}1{{ else }}{{ $.Values.celery.workerReplicas }}{{ end }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ $.Release.Name }}
+      app.kubernetes.io/component: celery-{{ $kind }}
+  template:
+    metadata:
+      labels:
+        {{- include "medicalcare.labels" $ | nindent 8 }}
+        app.kubernetes.io/component: celery-{{ $kind }}
+    spec:
+      containers:
+        - name: celery-{{ $kind }}
+          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag }}"
+          imagePullPolicy: {{ $.Values.image.pullPolicy }}
+          command: ["celery", "-A", "medical_ai.workers.worker.celery_app", "{{ $kind }}", "-l", "info"]
+          env:
+            {{- range $key, $value := $.Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- if $.Values.secretEnv.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ $.Values.secretEnv.existingSecret | quote }}
+          {{- end }}
+          resources:
+            {{- toYaml $.Values.celery.resources | nindent 12 }}
+{{- end }}
+{{- end }}

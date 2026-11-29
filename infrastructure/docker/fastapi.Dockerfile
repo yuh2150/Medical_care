@@ -1,4 +1,4 @@
-FROM python:3.11-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 
@@ -17,6 +17,7 @@ ENV MODEL_NAME=ham10000-vit
 ENV SERVICE_PORT=8000
 ENV SERVICE_NAME=medicalcare-fastapi
 ENV ENVIRONMENT=dev
+ENV DATABASE_INIT_ON_STARTUP=true
 ENV OTEL_TRACING_ENABLED=true
 ENV OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
 ENV OTEL_EXPORTER_OTLP_INSECURE=true
@@ -29,4 +30,4 @@ ENV LOG_LEVEL=INFO
 
 EXPOSE 8000
 
-CMD ["uvicorn", "serving.fastapi_app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "medical_ai.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
