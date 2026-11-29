@@ -14,7 +14,7 @@ load_dotenv()
 
 from src.rags.api.routers.api import api_router
 from src.rags.services.application.rag import rag_service
-from src.config.rag_settings import APP_CONFIGS, SETTINGS
+from medical_ai.core.rag_settings import APP_CONFIGS, SETTINGS
 
 
 tracemalloc.start()

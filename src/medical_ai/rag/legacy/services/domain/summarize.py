@@ -6,7 +6,7 @@ from langfuse.langchain import CallbackHandler
 from langfuse import get_client
 from src.rags.utils import logger
 from langchain_openai import ChatOpenAI
-from src.config.rag_settings import SETTINGS
+from medical_ai.core.rag_settings import SETTINGS
 
 
 class SummarizeService:

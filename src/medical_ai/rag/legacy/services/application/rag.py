@@ -3,7 +3,7 @@ from src.rags.services.domain.generator import RestApiGeneratorService, SSEGener
 from src.rags.services.domain.summarize import SummarizeService
 from langchain.tools import StructuredTool
 from langchain_openai import ChatOpenAI
-from src.config.rag_settings import SETTINGS
+from medical_ai.core.rag_settings import SETTINGS
 from src.rags.infrastructure.vector_stores.chroma_client import ChromaClientService
 from src.rags.schemas.domain.retrieval import SearchArgs
 
