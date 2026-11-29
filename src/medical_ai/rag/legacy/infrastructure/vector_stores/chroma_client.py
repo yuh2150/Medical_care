@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Tuple
 from langchain.schema.document import Document
 from langchain_chroma import Chroma
 
-from src.config.rag_settings import SETTINGS
+from medical_ai.core.rag_settings import SETTINGS
 from src.rags.infrastructure.embeddings.embeddings import embedding_service
 
 
