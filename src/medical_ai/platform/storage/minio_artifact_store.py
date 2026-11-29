@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable
 
-from ...utils.artifact_store import S3ArtifactStore, S3Settings
+from src.utils.artifact_store import S3ArtifactStore, S3Settings
 from .artifact_store import ArtifactStore
 
 

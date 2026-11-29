@@ -8,7 +8,7 @@ from minio.error import S3Error
 
 from src.core.errors import InvalidStoragePathError, StorageError
 from src.logs.logger import logger
-from src.config.rag_settings import RagSettings
+from medical_ai.core.settings import ApplicationSettings
 from .documents_store import DocumentsStore
 
 
@@ -35,12 +35,12 @@ class MinioDocumentStore(DocumentsStore):
         )
 
     @classmethod
-    def from_settings(cls, settings: RagSettings) -> "MinioDocumentStore":
+    def from_settings(cls, settings: ApplicationSettings) -> "MinioDocumentStore":
         return cls(
-            endpoint=settings.minio_endpoint,
-            access_key=settings.minio_access_key,
-            secret_key=settings.minio_secret_key,
-            secure=settings.minio_secure,
+            endpoint=settings.s3_endpoint_url or "",
+            access_key=settings.s3_access_key or "",
+            secret_key=settings.s3_secret_key or "",
+            secure=False,
         )
 
     @staticmethod

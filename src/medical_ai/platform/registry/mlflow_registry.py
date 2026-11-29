@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from ...mlflow_utils import get_mlflow_client, setup_mlflow
-from ...core.errors import DomainError, ErrorCode
+from medical_ai.ml.mlflow import get_mlflow_client, setup_mlflow
+from src.core.errors import DomainError, ErrorCode
 from .model_registry import ModelRegistryAdapter
 
 
