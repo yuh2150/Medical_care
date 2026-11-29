@@ -79,7 +79,7 @@ python pipeline_mlflow_tracking.py
 
 ```bash
 set PYTHONPATH=src
-uvicorn api.main:app --host 0.0.0.0 --port 8000
+uvicorn medical_ai.api.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### Run Streamlit

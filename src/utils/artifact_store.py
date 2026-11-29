@@ -6,7 +6,7 @@ from typing import Iterable, Optional
 
 import boto3
 
-from utils.env_vars import bool_env_first, env_first
+from ..utils.env_vars import bool_env_first, env_first
 
 
 def _env(name: str, default: Optional[str] = None) -> Optional[str]:
@@ -115,7 +115,6 @@ class S3ArtifactStore:
             target.parent.mkdir(parents=True, exist_ok=True)
             self._client.download_file(self.settings.bucket, full_key, str(target))
         return local_dir
-
 
 def get_s3_store_from_env() -> Optional[S3ArtifactStore]:
     if not bool_env_first("S3_ENABLED", default=True):

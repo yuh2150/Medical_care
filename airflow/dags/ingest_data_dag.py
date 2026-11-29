@@ -8,7 +8,7 @@ from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import get_current_context
 
 from src.airflow_tasks.logging_utils import log_task_failure
-from src.rags.orchestration.airflow_tasks import (
+from medical_ai.rag.orchestration.airflow_tasks import (
     emit_summary_metrics,
     index_task,
     parse_chunk_task,

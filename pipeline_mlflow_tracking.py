@@ -6,18 +6,18 @@ MLflow logging is handled inside each component (component-level tracking).
 
 from pathlib import Path
 
-from src.components.data_ingestion import DataIngestion
-from src.components.data_transformation import DataTransformation
-from src.components.data_validation import DataValidation
-from src.components.model_evaluator import ModelEvaluator
-from src.components.model_registry import ModelRegistry
-from src.components.model_packager import ModelPackager
-from src.components.model_deployer import ModelDeployer
-from src.components.model_trainer import ModelTrainer
-from src.config.configuration import ConfigurationManager
-from src.observability.config import ObservabilitySettings
-from src.observability.logging_config import get_logger, setup_logging
-from src.observability.tracing import init_tracer
+from medical_ai.ml.components.data_ingestion import DataIngestion
+from medical_ai.ml.components.data_transformation import DataTransformation
+from medical_ai.ml.components.data_validation import DataValidation
+from medical_ai.ml.components.model_evaluator import ModelEvaluator
+from medical_ai.ml.components.model_registry import ModelRegistry
+from medical_ai.ml.components.model_packager import ModelPackager
+from medical_ai.ml.components.model_deployer import ModelDeployer
+from medical_ai.ml.components.model_trainer import ModelTrainer
+from medical_ai.ml.config.configuration import ConfigurationManager
+from medical_ai.platform.observability.config import ObservabilitySettings
+from medical_ai.platform.observability.logging_config import get_logger, setup_logging
+from medical_ai.platform.observability.tracing import init_tracer
 
 
 def main():

@@ -1,0 +1,125 @@
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from medical_ai.api.dependencies.auth import Principal, internal_auth_guard, require_role, require_scope, require_tenant
+from medical_ai.api.dependencies.container import get_container
+from medical_ai.application.training_workflows import trigger_training_job
+from medical_ai.platform.audit import log_audit_event
+from medical_ai.platform.persistence.inference_inventory import InferenceOrphanInventory
+from medical_ai.platform.persistence.sqlalchemy_jobs import get_engine
+
+router = APIRouter(prefix="/internal", tags=["internal"], dependencies=[Depends(internal_auth_guard)])
+
+
+class ModelReloadRequest(BaseModel):
+    model_name: str | None = None
+    model_alias: str | None = None
+    model_uri: str | None = None
+
+
+class ModelPromoteRequest(BaseModel):
+    model_name: str
+    model_version: str
+    alias: str = "champion"
+    stage: str | None = None
+    archive_existing_versions: bool = True
+    tracking_uri: str | None = None
+
+
+class ModelSwitchRequest(BaseModel):
+    model_name: str | None = None
+    model_alias: str | None = None
+    model_uri: str | None = None
+    reason: str | None = None
+
+
+@router.post("/models/reload")
+def reload_model(request: ModelReloadRequest, container=Depends(get_container)):
+    container.model_predictor.set_override(
+        model_uri=request.model_uri,
+        model_name=request.model_name,
+        model_alias=request.model_alias,
+    )
+    container.model_predictor.reload()
+    container.model_predictor.load()
+    payload = {"status": "ok", "model": container.model_predictor.status()}
+    log_audit_event("model_reload", payload)
+    return payload
+
+
+@router.post("/models/switch")
+def switch_model(request: ModelSwitchRequest, container=Depends(get_container)):
+    container.model_predictor.set_override(
+        model_uri=request.model_uri,
+        model_name=request.model_name,
+        model_alias=request.model_alias,
+    )
+    container.model_predictor.load()
+    payload = {
+        "status": "ok",
+        "reason": request.reason,
+        "model": container.model_predictor.status(),
+    }
+    log_audit_event("model_switch", payload)
+    return payload
+
+
+@router.post("/models/promote")
+def promote_model(request: ModelPromoteRequest, container=Depends(get_container)):
+    container.model_registry.set_alias(
+        model_name=request.model_name,
+        model_version=request.model_version,
+        alias=request.alias,
+        tracking_uri=request.tracking_uri,
+    )
+    if request.stage:
+        container.model_registry.transition_stage(
+            model_name=request.model_name,
+            model_version=request.model_version,
+            stage=request.stage,
+            archive_existing_versions=request.archive_existing_versions,
+            tracking_uri=request.tracking_uri,
+        )
+    payload = {
+        "status": "ok",
+        "model_name": request.model_name,
+        "model_version": request.model_version,
+        "alias": request.alias,
+        "stage": request.stage,
+    }
+    log_audit_event("model_promote", payload)
+    return payload
+
+
+class TrainRequest(BaseModel):
+    reason: str | None = Field(default=None, description="Optional retrain reason")
+
+
+@router.post("/train")
+def trigger_train(request: TrainRequest):
+    job = trigger_training_job(reason=request.reason)
+    log_audit_event("train_triggered", job)
+    return job
+
+
+@router.get("/debug/model")
+def debug_model(container=Depends(get_container)):
+    return {"status": "ok", "model": container.model_predictor.status()}
+
+
+@router.get("/inference/orphan-inventory")
+def inference_orphan_inventory(tenant_id: str, limit: int = 100,
+                               principal: Principal = Depends(internal_auth_guard),
+                               container=Depends(get_container)):
+    require_tenant(principal, tenant_id)
+    require_role(principal, {"admin"})
+    require_scope(principal, "internal:write")
+    require_scope(principal, "rag:manage")
+    if principal.credential_type != "jwt":
+        raise HTTPException(status_code=403, detail="A personal admin JWT is required")
+    engine = get_engine(container.settings)
+    try:
+        return InferenceOrphanInventory(engine, container.object_store).scan(tenant_id=tenant_id, limit=limit)
+    finally:
+        engine.dispose()

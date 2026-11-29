@@ -4,9 +4,13 @@ Muc tieu: mo doc la nho ro API dung lam gi.
 
 ## Auth
 
-- Public API dung X-API-Key hoac JWT Bearer neu env set.
-- Internal API dung X-Internal-API-Key hoac JWT Bearer neu env set.
-- Neu khong set API_KEY/JWT_SECRET/INTERNAL_API_KEY thi auth pass-through.
+- Public API dùng X-API-Key (tenant `default`, principal dùng chung) hoặc JWT Bearer.
+- Internal API dùng X-Internal-API-Key hoặc JWT có role `service`/`admin` và scope `internal:write`.
+- JWT cần `sub`, `tenant_id`, `exp`, `iss`, `aud`, `roles` (list), `scope` (chuỗi cách nhau bằng dấu cách); cấu hình `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE`.
+- RAG cần scope `rag:read`, inference cần `ml:infer`. Tạo/đọc job yêu cầu JWT cá nhân;
+  job chỉ được đọc bởi principal và tenant đã tạo. Shared `X-API-Key` không được dùng cho job.
+- `/predict_image` dùng đường dẫn local đã ngừng phục vụ (`410`); dùng upload `/v1/predict`.
+- Chỉ bật `DEV_AUTH_BYPASS=true` trong môi trường local/dev.
 
 ## Public endpoints (prefix /v1)
 
@@ -36,7 +40,7 @@ Tao batch job, Celery worker xu ly async.
 
 ```bash
 curl -X POST http://localhost:8000/v1/jobs \
-  -H "X-API-Key: <key>" \
+  -H "Authorization: Bearer <personal-jwt>" \
   -F "file=@sample.jpg"
 ```
 
@@ -54,7 +58,7 @@ Response:
 ### GET /v1/jobs/{job_id}
 
 ```bash
-curl http://localhost:8000/v1/jobs/<job_id> -H "X-API-Key: <key>"
+curl http://localhost:8000/v1/jobs/<job_id> -H "Authorization: Bearer <personal-jwt>"
 ```
 
 Response:
@@ -71,7 +75,7 @@ Response:
 ### GET /v1/jobs/{job_id}/result
 
 ```bash
-curl http://localhost:8000/v1/jobs/<job_id>/result -H "X-API-Key: <key>"
+curl http://localhost:8000/v1/jobs/<job_id>/result -H "Authorization: Bearer <personal-jwt>"
 ```
 
 Response:

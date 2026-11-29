@@ -8,7 +8,7 @@ from uuid import UUID
 import redis
 from nemoguardrails import LLMRails
 
-from src.config.rag_settings import SETTINGS
+from medical_ai.core.rag_settings import SETTINGS
 
 
 class UUIDEncoder(json.JSONEncoder):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ...components.model_trainer import ModelTrainer
+from medical_ai.ml.components.model_trainer import ModelTrainer
 from ...core.observability import StageObserver
 from ...core.result import StageResult
 
