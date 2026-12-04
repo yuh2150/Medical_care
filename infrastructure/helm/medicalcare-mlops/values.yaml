@@ -1,0 +1,34 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/owner/medical_care
+  tag: dev-latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+
+env:
+  ENVIRONMENT: dev
+  DATABASE_INIT_ON_STARTUP: "false"
+
+secretEnv:
+  existingSecret: ""
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""
+  path: /
+  bodySize: 21m
+  annotations: {}
+  tlsSecretName: ""
+
+resources: {}
+
+# Enable after migration 0004 has been applied to the verified target database.
+celery:
+  enabled: false
+  workerReplicas: 1
+  resources: {}

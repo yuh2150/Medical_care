@@ -1,0 +1,12 @@
+{
+  "provider_identity": null,
+  "approved_endpoint_and_model": null,
+  "retention_policy_evidence": null,
+  "training_usage_evidence": null,
+  "data_residency_evidence": null,
+  "phi_handling_evidence": null,
+  "contractual_safeguards_evidence": null,
+  "logging_and_subprocessor_evidence": null,
+  "security_privacy_reviewer": null,
+  "review_date": null
+}

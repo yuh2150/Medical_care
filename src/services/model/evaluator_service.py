@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from ...components.model_evaluator import ModelEvaluator
+from medical_ai.ml.components.model_evaluator import ModelEvaluator
 from ...core.errors import QualityGateError
 from ...core.observability import StageObserver
 from ...core.result import StageResult

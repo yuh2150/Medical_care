@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from ...core.observability import StageObserver
 from ...core.result import StageResult
-from ...infra.registry.model_registry import ModelRegistryAdapter
+from medical_ai.platform.registry.model_registry import ModelRegistryAdapter
 
 
 class RegistryService:

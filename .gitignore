@@ -231,3 +231,5 @@ logs/
 
 # VSCode
 .vscode/
+.venv/
+.uv-cache/

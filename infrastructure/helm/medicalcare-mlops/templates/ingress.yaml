@@ -1,0 +1,41 @@
+{{- if .Values.ingress.enabled -}}
+{{- if ne .Values.ingress.className "nginx" -}}
+{{- fail "The body-size annotation requires ingress.className=nginx" -}}
+{{- end -}}
+{{- if or (not (hasSuffix "m" .Values.ingress.bodySize)) (lt (int (trimSuffix "m" .Values.ingress.bodySize)) 21) -}}
+{{- fail "ingress.bodySize must be at least 21m" -}}
+{{- end -}}
+{{- if hasKey .Values.ingress.annotations "nginx.ingress.kubernetes.io/proxy-body-size" -}}
+{{- fail "Set the body limit through ingress.bodySize" -}}
+{{- end -}}
+{{- $_ := required "ingress.host is required when ingress.enabled=true" .Values.ingress.host -}}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "medicalcare.fullname" . }}
+  labels:
+    {{- include "medicalcare.labels" . | nindent 4 }}
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: {{ .Values.ingress.bodySize | quote }}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- if .Values.ingress.tlsSecretName }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tlsSecretName | quote }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: {{ .Values.ingress.path }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "medicalcare.fullname" . }}
+                port:
+                  name: http
+{{- end }}

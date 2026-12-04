@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from utils.env_vars import env_first
+from ..utils.env_vars import env_first
 
 
 def get_local_artifacts_root() -> Path:

@@ -6,12 +6,12 @@ from typing import Callable, Dict, TypeVar
 
 from src.airflow_tasks.config import load_runtime_config
 from src.airflow_tasks.logging_utils import get_task_logger, log_task_success
-from src.components.data_ingestion import DataIngestion
-from src.components.data_transformation import DataTransformation
-from src.components.data_validation import DataValidation
-from src.components.model_evaluator import ModelEvaluator
-from src.components.model_trainer import ModelTrainer
-from src.config.configuration import ConfigurationManager
+from medical_ai.ml.components.data_ingestion import DataIngestion
+from medical_ai.ml.components.data_transformation import DataTransformation
+from medical_ai.ml.components.data_validation import DataValidation
+from medical_ai.ml.components.model_evaluator import ModelEvaluator
+from medical_ai.ml.components.model_trainer import ModelTrainer
+from medical_ai.ml.config.configuration import ConfigurationManager
 from src.entity.artifact_entity import (
     DataIngestionArtifact,
     DataTransformationArtifact,

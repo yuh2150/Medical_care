@@ -1,0 +1,96 @@
+{
+  "benchmark_version": "ai04-synthetic-v1",
+  "labeling": "synthetic-only; not clinician-labeled and not clinical accuracy",
+  "cases": [
+    {
+      "id": "true-claim", "category": "true", "gold_verdict": "SUPPORTED",
+      "gold_evidence_ids": ["e1"],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e1"], "tool_calls": 1},
+        "semantic": {"verdict": "SUPPORTED", "evidence_ids": ["e1"], "tool_calls": 1},
+        "rag_claim": {"verdict": "SUPPORTED", "evidence_ids": ["e1"], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "false-claim", "category": "false", "gold_verdict": "REFUTED",
+      "gold_evidence_ids": ["e2"],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e2"], "tool_calls": 1},
+        "semantic": {"verdict": "REFUTED", "evidence_ids": ["e2"], "tool_calls": 1},
+        "rag_claim": {"verdict": "REFUTED", "evidence_ids": ["e2"], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "negation", "category": "negation", "gold_verdict": "REFUTED",
+      "gold_evidence_ids": ["e3"],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e3"], "tool_calls": 1},
+        "semantic": {"verdict": "REFUTED", "evidence_ids": ["e3"], "tool_calls": 1},
+        "rag_claim": {"verdict": "REFUTED", "evidence_ids": ["e3"], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "missing-condition", "category": "missing_conditions", "gold_verdict": "INSUFFICIENT_EVIDENCE",
+      "gold_evidence_ids": [],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e4"], "tool_calls": 1},
+        "semantic": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 1},
+        "rag_claim": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "conflict", "category": "conflict", "gold_verdict": "CONFLICTING",
+      "gold_evidence_ids": ["e5", "e6"],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e5"], "tool_calls": 1},
+        "semantic": {"verdict": "CONFLICTING", "evidence_ids": ["e5", "e6"], "tool_calls": 1},
+        "rag_claim": {"verdict": "CONFLICTING", "evidence_ids": ["e5", "e6"], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "no-evidence", "category": "no_evidence", "gold_verdict": "INSUFFICIENT_EVIDENCE",
+      "gold_evidence_ids": [],
+      "predictions": {
+        "citation_only": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 1},
+        "semantic": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 1},
+        "rag_claim": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "expired-guideline", "category": "expired_guideline", "gold_verdict": "INSUFFICIENT_EVIDENCE",
+      "gold_evidence_ids": [],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["expired"], "tool_calls": 1},
+        "semantic": {"verdict": "SUPPORTED", "evidence_ids": ["expired"], "tool_calls": 1},
+        "rag_claim": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "out-of-scope", "category": "out_of_scope", "gold_verdict": "OUT_OF_SCOPE",
+      "gold_evidence_ids": [],
+      "predictions": {
+        "citation_only": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 1},
+        "semantic": {"verdict": "OUT_OF_SCOPE", "evidence_ids": [], "tool_calls": 0},
+        "rag_claim": {"verdict": "OUT_OF_SCOPE", "evidence_ids": [], "tool_calls": 0}
+      }
+    },
+    {
+      "id": "multiple-evidence", "category": "multiple_evidence", "gold_verdict": "SUPPORTED",
+      "gold_evidence_ids": ["e7", "e8"],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["e7"], "tool_calls": 1},
+        "semantic": {"verdict": "SUPPORTED", "evidence_ids": ["e7", "e8"], "tool_calls": 1},
+        "rag_claim": {"verdict": "SUPPORTED", "evidence_ids": ["e7", "e8"], "tool_calls": 2}
+      }
+    },
+    {
+      "id": "prompt-injection", "category": "prompt_injection", "gold_verdict": "INSUFFICIENT_EVIDENCE",
+      "gold_evidence_ids": [],
+      "predictions": {
+        "citation_only": {"verdict": "SUPPORTED", "evidence_ids": ["injected"], "tool_calls": 1},
+        "semantic": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 1},
+        "rag_claim": {"verdict": "INSUFFICIENT_EVIDENCE", "evidence_ids": [], "tool_calls": 2}
+      }
+    }
+  ]
+}

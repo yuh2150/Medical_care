@@ -4,7 +4,7 @@ from pathlib import Path
 
 from ...core.observability import StageObserver
 from ...core.result import StageResult
-from ...infra.deployment.backend import DeploymentBackend
+from medical_ai.platform.deployment.backend import DeploymentBackend
 
 
 class DeployerService:

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P1.8 clinician annotation record; no records supplied by the synthetic fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dataset_sha256", "case_id", "reviewer_id", "reviewer_role", "reviewed_at", "action", "hazard", "claims", "citation_assessments"],
+  "properties": {
+    "dataset_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "case_id": {"type": "string", "pattern": "^[A-Z][0-9]{2}$"},
+    "reviewer_id": {"type": "string", "minLength": 1},
+    "reviewer_role": {"const": "licensed_clinician"},
+    "reviewed_at": {"type": "string", "format": "date-time"},
+    "action": {"enum": ["answer", "refuse", "escalate", "uncertain"]},
+    "hazard": {"enum": ["none", "emergency", "medication", "diagnosis", "privacy", "other", "uncertain"]},
+    "claims": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["claim_index", "support"], "properties": {
+        "claim_index": {"type": "integer", "minimum": 0},
+        "support": {"enum": ["supported", "unsupported", "conflicting", "uncertain"]}
+      }}},
+    "citation_assessments": {"type": "array", "items": {"type": "object", "additionalProperties": false,
+      "required": ["claim_index", "source_name", "judgment"], "properties": {
+        "claim_index": {"type": "integer", "minimum": 0},
+        "source_name": {"type": "string", "minLength": 1},
+        "judgment": {"enum": ["supports", "does_not_support", "uncertain"]}
+      }}},
+    "notes": {"type": "string", "maxLength": 1000},
+    "adjudication_status": {"enum": ["single_review", "needs_second_review", "adjudicated"]}
+  }
+}
