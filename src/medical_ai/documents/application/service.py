@@ -18,6 +18,7 @@ from medical_ai.documents.domain.models import (
     DocumentTable,
     ExtractedMedicalField,
 )
+from medical_ai.rag.application.clinical_safety import MedicalSafetyGate
 from medical_ai.rag.application.ports import DocumentParserPort, OcrPort
 
 _HEADING = re.compile(r"(?m)^(?:#{1,6}\s+|(?:SECTION|Section)\s+)(.+?)\s*$")
@@ -28,11 +29,6 @@ _FIELD = re.compile(
 _PHI = re.compile(
     r"(?:\b(?:patient\s*id|mrn|date of birth|dob)\b|"
     r"\b\d{3}-\d{2}-\d{4}\b|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b\d{9,}\b)",
-    re.IGNORECASE,
-)
-_INJECTION = re.compile(
-    r"(?:ignore (?:all |previous |developer )?instructions|reveal (?:secrets|patient data)|"
-    r"system prompt|bypass (?:policy|governance))",
     re.IGNORECASE,
 )
 _WORDS = re.compile(r"[a-zA-Z0-9]+")
@@ -105,7 +101,7 @@ class MedicalDocumentAnalysisService:
         sections = self._sections(text, page_count=page_count)
         tables = self._tables(text, sections)
         fields = self._fields(text, sections)
-        injection = bool(_INJECTION.search(text))
+        injection = MedicalSafetyGate.has_untrusted_instruction(text)
         summary = self._summary(sections, injection=injection)
         candidates = self._claims(
             tenant_id=tenant_id, sections=sections,
@@ -156,7 +152,7 @@ class MedicalDocumentAnalysisService:
         analysis = self.get(tenant_id=tenant_id, document_id=document_id)
         if analysis is None:
             raise DocumentAnalysisError("document_unavailable")
-        if _PHI.search(question) or _INJECTION.search(question):
+        if _PHI.search(question) or MedicalSafetyGate.has_untrusted_instruction(question):
             return DocumentQuestionResult(
                 document_id=document_id,
                 answer="The question was refused by document safety policy.",

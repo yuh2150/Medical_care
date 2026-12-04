@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from medical_ai.rag.domain.models import RetrievedChunk
@@ -46,7 +47,7 @@ class OutboundLlmPolicy:
     ) -> tuple[bool, str]:
         if self.mode == "blocked":
             return False, "provider_disabled"
-        if self._sensitive.search(question):
+        if self._sensitive.search(unicodedata.normalize("NFC", question)):
             return False, "sensitive_request"
         if self.provider not in self.allowed_providers:
             return False, "provider_not_allowlisted"
@@ -63,6 +64,8 @@ class OutboundLlmPolicy:
             for item in contexts
         ):
             return False, "knowledge_not_approved_for_provider"
+        if any(self._sensitive.search(unicodedata.normalize("NFC", item.chunk.text)) for item in contexts):
+            return False, "sensitive_evidence"
         return True, "authorized"
 
     def authorize_resume(self, *, tenant_id: str, purpose: str) -> tuple[bool, str]:

@@ -68,7 +68,11 @@ def _register_legacy_routes(app: FastAPI, container: ApplicationContainer, metri
 
     @app.get("/health/ready")
     async def health_ready():
-        model = container.model_predictor.load()
+        try:
+            model = container.model_predictor.load()
+        except Exception as exc:  # noqa: BLE001 - readiness must report unavailable for any model adapter failure
+            logger.warning("readiness model unavailable", error_type=type(exc).__name__)
+            model = None
         payload = {"status": "ok" if model is not None else "not_ready", "service": service_name}
         payload.update(container.model_predictor.status())
         return JSONResponse(payload, status_code=200 if model is not None else 503)

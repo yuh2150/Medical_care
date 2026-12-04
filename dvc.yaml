@@ -1,38 +1,38 @@
 stages:
   data_ingestion:
-    cmd: python src/pipelines/stage_01_data_ingestion.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_01_data_ingestion
     deps:
-      - src/pipelines/stage_01_data_ingestion.py
-      - src/components/data_ingestion.py
+      - src/medical_ai/ml/pipelines/stage_01_data_ingestion.py
+      - src/medical_ai/ml/components/data_ingestion.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/observability
+      - src/medical_ai/platform/observability
     outs:
       - artifacts/data_ingestion/raw
       - artifacts/data_ingestion/ingestion_status.json
 
   data_validation:
-    cmd: python src/pipelines/stage_02_data_validation.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_02_data_validation
     deps:
-      - src/pipelines/stage_02_data_validation.py
-      - src/components/data_ingestion.py
-      - src/components/data_validation.py
+      - src/medical_ai/ml/pipelines/stage_02_data_validation.py
+      - src/medical_ai/ml/components/data_ingestion.py
+      - src/medical_ai/ml/components/data_validation.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/observability
+      - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw
       - artifacts/data_ingestion/ingestion_status.json
     metrics:
       - artifacts/data_validation/validation_report.json
 
   data_transformation:
-    cmd: python src/pipelines/stage_03_data_transformation.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_03_data_transformation
     deps:
-      - src/pipelines/stage_03_data_transformation.py
-      - src/components/data_transformation.py
+      - src/medical_ai/ml/pipelines/stage_03_data_transformation.py
+      - src/medical_ai/ml/components/data_transformation.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/observability
+      - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw
       - artifacts/data_ingestion/ingestion_status.json
       - artifacts/data_validation/validation_report.json
@@ -43,14 +43,14 @@ stages:
       - artifacts/data_transformation/transforms_config.json
 
   train_vit:
-    cmd: python src/pipelines/stage_03_model_trainer.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_03_model_trainer
     deps:
-      - src/pipelines/stage_03_model_trainer.py
-      - src/components/model_trainer.py
+      - src/medical_ai/ml/pipelines/stage_03_model_trainer.py
+      - src/medical_ai/ml/components/model_trainer.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/mlflow_utils
-      - src/observability
+      - src/medical_ai/ml/mlflow
+      - src/medical_ai/platform/observability
       - artifacts/data_transformation/train
       - artifacts/data_transformation/val
       - artifacts/data_transformation/test
@@ -61,14 +61,14 @@ stages:
       - artifacts/experiments/vit_ham10000/metrics.json
 
   evaluate_model:
-    cmd: python src/pipelines/stage_04_model_evaluation.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_04_model_evaluation
     deps:
-      - src/pipelines/stage_04_model_evaluation.py
-      - src/components/model_evaluator.py
+      - src/medical_ai/ml/pipelines/stage_04_model_evaluation.py
+      - src/medical_ai/ml/components/model_evaluator.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/mlflow_utils
-      - src/observability
+      - src/medical_ai/ml/mlflow
+      - src/medical_ai/platform/observability
       - artifacts/data_transformation/test
       - artifacts/data_transformation/transforms_config.json
       - artifacts/experiments/vit_ham10000/model_best.pt
@@ -78,14 +78,14 @@ stages:
       - artifacts/reports/model_evaluation/metrics.json
 
   register_model:
-    cmd: python src/pipelines/stage_05_model_registry.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_05_model_registry
     deps:
-      - src/pipelines/stage_05_model_registry.py
-      - src/components/model_registry.py
+      - src/medical_ai/ml/pipelines/stage_05_model_registry.py
+      - src/medical_ai/ml/components/model_registry.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/mlflow_utils
-      - src/observability
+      - src/medical_ai/ml/mlflow
+      - src/medical_ai/platform/observability
       - artifacts/experiments/vit_ham10000/model_best.pt
       - artifacts/reports/model_evaluation/metrics.json
       - artifacts/reports/model_evaluation/quality_gate.json
@@ -94,40 +94,40 @@ stages:
       - artifacts/reports/model_registry
 
   package_model:
-    cmd: python src/pipelines/stage_06_model_packaging.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_06_model_packaging
     deps:
-      - src/pipelines/stage_06_model_packaging.py
-      - src/components/model_packager.py
+      - src/medical_ai/ml/pipelines/stage_06_model_packaging.py
+      - src/medical_ai/ml/components/model_packager.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/mlflow_utils
-      - src/observability
+      - src/medical_ai/ml/mlflow
+      - src/medical_ai/platform/observability
       - artifacts/experiments/vit_ham10000/model_best.pt
       - artifacts/data_transformation/transforms_config.json
     outs:
       - artifacts/packages/model
 
   deploy_model:
-    cmd: python src/pipelines/stage_07_model_deployment.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_07_model_deployment
     deps:
-      - src/pipelines/stage_07_model_deployment.py
-      - src/components/model_deployer.py
+      - src/medical_ai/ml/pipelines/stage_07_model_deployment.py
+      - src/medical_ai/ml/components/model_deployer.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/mlflow_utils
-      - src/observability
+      - src/medical_ai/ml/mlflow
+      - src/medical_ai/platform/observability
     outs:
       - deployments/dev
 
   batch_prediction:
-    cmd: python src/pipelines/stage_08_batch_prediction.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_08_batch_prediction
     deps:
-      - src/pipelines/stage_08_batch_prediction.py
-      - src/components/model_predictor.py
+      - src/medical_ai/ml/pipelines/stage_08_batch_prediction.py
+      - src/medical_ai/ml/components/model_predictor.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/config/configuration.py
-      - src/observability
+      - src/medical_ai/ml/config/configuration.py
+      - src/medical_ai/platform/observability
       - artifacts/predictions/input
       - artifacts/experiments/vit_ham10000/model_best.pt
       - artifacts/data_transformation/transforms_config.json
@@ -137,27 +137,27 @@ stages:
       - artifacts/drift/prediction_drift.json
 
   schema_enforcement:
-    cmd: python src/pipelines/stage_09_schema_enforcement.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_09_schema_enforcement
     deps:
-      - src/pipelines/stage_09_schema_enforcement.py
-      - src/components/data_schema_enforcer.py
+      - src/medical_ai/ml/pipelines/stage_09_schema_enforcement.py
+      - src/medical_ai/ml/components/data_schema_enforcer.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/config/configuration.py
-      - src/observability
+      - src/medical_ai/ml/config/configuration.py
+      - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw/HAM10000_metadata.csv
     outs:
       - artifacts/data_validation/schema_enforcement_report.json
 
   data_drift:
-    cmd: python src/pipelines/stage_10_data_drift.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_10_data_drift
     deps:
-      - src/pipelines/stage_10_data_drift.py
-      - src/components/data_drift.py
+      - src/medical_ai/ml/pipelines/stage_10_data_drift.py
+      - src/medical_ai/ml/components/data_drift.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/config/configuration.py
-      - src/observability
+      - src/medical_ai/ml/config/configuration.py
+      - src/medical_ai/platform/observability
       - artifacts/data_transformation/train/manifest.csv
       - artifacts/data_transformation/test/manifest.csv
     outs:
@@ -165,13 +165,13 @@ stages:
       - artifacts/drift/drift_report.html
 
   data_lineage:
-    cmd: python src/pipelines/stage_11_data_lineage.py
+    cmd: PYTHONPATH=src python -m medical_ai.ml.pipelines.stage_11_data_lineage
     deps:
-      - src/pipelines/stage_11_data_lineage.py
-      - src/components/data_lineage.py
+      - src/medical_ai/ml/pipelines/stage_11_data_lineage.py
+      - src/medical_ai/ml/components/data_lineage.py
       - src/entity/config_entity.py
       - src/entity/artifact_entity.py
-      - src/config/configuration.py
+      - src/medical_ai/ml/config/configuration.py
     outs:
       - artifacts/lineage/lineage.json
       - artifacts/lineage/lineage.md

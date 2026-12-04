@@ -47,9 +47,10 @@ class PostgresReviewCheckpointer:
     """Open a short-lived DB connection per operation; state remains durable in PostgreSQL."""
 
     def __init__(self, database_url: str, *, encryption_key: bytes | None = None) -> None:
-        if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg2://")):
+        if not database_url.startswith(("postgresql://", "postgres://", "postgresql+psycopg://", "postgresql+psycopg2://")):
             raise ValueError("Durable human review requires PostgreSQL")
-        self._database_url = database_url.replace("postgresql+psycopg2://", "postgresql://", 1)
+        self._database_url = (database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+                              .replace("postgresql+psycopg2://", "postgresql://", 1))
         serde = JsonPlusSerializer(pickle_fallback=False, allowed_json_modules=[])
         self._serde = EncryptedSerializer.from_pycryptodome_aes(encryption_key, serde=serde) if encryption_key else serde
 

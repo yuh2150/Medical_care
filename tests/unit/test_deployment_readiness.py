@@ -26,6 +26,20 @@ def test_readiness_returns_503_when_model_is_missing():
     assert response.json()["status"] == "not_ready"
 
 
+def test_readiness_returns_503_without_leaking_model_resolution_error():
+    def unavailable():
+        raise RuntimeError("private registry URI must not enter the response")
+
+    predictor = SimpleNamespace(load=unavailable, status=lambda: {"loaded": False})
+    settings = SimpleNamespace(database_init_on_startup=False, model_preload_on_startup=False)
+    app = create_app(SimpleNamespace(settings=settings, model_predictor=predictor))
+    with TestClient(app) as client:
+        response = client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["status"] == "not_ready"
+    assert "private registry URI" not in response.text
+
+
 def test_metrics_middleware_does_not_hide_request_failure():
     middleware_class = ObservabilityMetrics.middleware(object(), "test")
     middleware = middleware_class(lambda *_args: None)

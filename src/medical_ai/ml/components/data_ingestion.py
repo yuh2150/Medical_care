@@ -1,19 +1,18 @@
-import os
 import json
-import time
-import tempfile
+import os
 import shutil
-from zipfile import ZipFile
+import tempfile
+import time
 from pathlib import Path
+from zipfile import ZipFile
 
-from kaggle.api.kaggle_api_extended import KaggleApi
-
-from src.entity.config_entity import DataIngestionConfig
 from src.entity.artifact_entity import DataIngestionArtifact
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from src.entity.config_entity import DataIngestionConfig
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
@@ -28,9 +27,10 @@ class DataIngestion:
         for i in range(retries):
             try:
                 return fn()
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - retry errors from the external download adapter
                 last_exc = e
-                logger.warning(f"Attempt {i+1}/{retries} failed: {e}")
+                logger.warning("Dataset download attempt failed", attempt=i + 1, retries=retries,
+                               error_type=type(e).__name__)
                 if i < retries - 1:
                     time.sleep(backoff ** i)
         raise last_exc
@@ -43,7 +43,7 @@ class DataIngestion:
             status_parent = os.path.dirname(self.config.status_file)
             if status_parent:
                 os.makedirs(status_parent, exist_ok=True)
-        except Exception:
+        except OSError:
             # non-fatal: if status_file path invalid, let later writes surface the error
             logger.debug("Could not ensure status file directory exists (will attempt later)")
 
@@ -59,6 +59,10 @@ class DataIngestion:
             return self.config.local_data_file
 
         def _action():
+            # Kaggle authenticates at package import time; keep the network/credential
+            # boundary inside the explicit download path, not module import or API boot.
+            from kaggle.api.kaggle_api_extended import KaggleApi
+
             logger.info("Authenticating Kaggle API...")
             api = KaggleApi()
             api.authenticate()
@@ -90,7 +94,7 @@ class DataIngestion:
 
         try:
             return self._retry(_action, retries=3, backoff=2)
-        except Exception as e:
+        except Exception:
             logger.exception("Failed to download dataset from Kaggle after retries")
             raise
 
@@ -110,9 +114,9 @@ class DataIngestion:
             logger.info(f"Extraction completed: {self.config.unzip_dir}")
             return self.config.unzip_dir
 
-        except Exception as e:
+        except Exception:
             logger.exception("Failed to extract zip file")
-            raise e
+            raise
 
     @trace_function("validate_extracted_structure", attributes={"component": "data_ingestion", "stage": "validate"})
     def validate_extracted_structure(self) -> dict:
@@ -163,9 +167,9 @@ class DataIngestion:
             logger.info(f"Validation status: {status}")
             return status
 
-        except Exception as e:
+        except Exception:
             logger.exception("Failed to validate extracted structure")
-            raise e
+            raise
 
     @trace_function("save_ingestion_status", attributes={"component": "data_ingestion", "stage": "status_save"})
     def save_status_file(self, status: dict) -> str:
@@ -181,7 +185,7 @@ class DataIngestion:
             logger.info(f"Saved ingestion status file: {self.config.status_file}")
             return self.config.status_file
 
-        except Exception as e:
+        except Exception:
             logger.exception("Failed to save ingestion status")
             raise
 
@@ -246,6 +250,6 @@ class DataIngestion:
                 logger.info(f"Data ingestion artifact created: {artifact}")
                 return artifact
 
-            except Exception as e:
+            except Exception:
                 logger.exception("Error during data ingestion")
-                raise e
+                raise

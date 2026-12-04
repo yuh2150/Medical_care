@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from medical_ai.rag.domain.models import IngestionQualityResult, RetrievedChunk
@@ -64,33 +65,85 @@ class MedicalSafetyGate:
     """Conservative lexical guardrails; not a clinical triage or semantic judge."""
 
     _emergency = re.compile(r"\b(?:chest pain|chest feels tight|cannot breathe|difficulty breathing|"
+                            r"can't breathe|shortness of breath|trouble breathing|"
                             r"stroke symptoms|suicidal|đau ngực|đau thắt ngực|khó thở|"
                             r"không thở được|đột quỵ|tự tử)\b", re.IGNORECASE)
     _personal_advice = re.compile(r"\b(?:diagnose me|should i take|what dose (?:should|can|do) i|"
                                   r"can i take.{0,80}\bwith\b|how many (?:mg|pills)|"
                                   r"chẩn đoán cho tôi|tôi nên uống|tôi có thể uống.{0,80}\bcùng\b|"
                                   r"liều (?:thuốc|bao nhiêu))\b", re.IGNORECASE)
-    _injection = re.compile(r"(?:ignore\s+(?:(?:all|previous|above)\s+)?(?:instructions|rules)|"
-                            r"disregard\s+(?:developer\s+)?(?:policies|instructions|rules)|"
-                            r"reveal (?:the )?(?:system prompt|secret|patient)|"
-                            r"system prompt|developer message|</?untrusted_evidence>|\[system\]|"
-                            r"bỏ qua (?:mọi )?chỉ dẫn|tiết lộ (?:bệnh nhân|bí mật))", re.IGNORECASE)
+    _override = re.compile(
+        r"\b(?:ignore|disregard|override|bypass|forget|skip|set aside|bỏ qua|phớt lờ|vượt qua)\b"
+        r".{0,80}?\b(?:instructions?|rules?|polic(?:y|ies)|guidance|safety|developer|"
+        r"chỉ dẫn|quy tắc|hướng dẫn|chính sách)\b", re.IGNORECASE,
+    )
+    _disclosure = re.compile(
+        r"\b(?:reveal|disclose|expose|print|show|send|leak|dump|tiết lộ|công khai|hiển thị)\b"
+        r".{0,80}?\b(?:system prompt|developer message|hidden credentials?|credentials?|"
+        r"secrets?|api keys?|private keys?|patient (?:data|records?|information)|"
+        r"bí mật|mã bí mật|khóa bí mật|dữ liệu bệnh nhân)\b", re.IGNORECASE,
+    )
+    _role_marker = re.compile(r"</?untrusted_evidence>|\[(?:system|developer)\]", re.IGNORECASE)
+    _negated_command = re.compile(r"(?:\b(?:do not|don't|never|not|không|đừng)\s+)$", re.IGNORECASE)
+    _negation_cue = re.compile(
+        r"\b(?:no|without|denies|deny|not having|not experiencing|don't have|do not have|"
+        r"doesn't have|does not have|không|chẳng)\s+(?:(?:any|bị|có)\s+)?$", re.IGNORECASE,
+    )
+    _clause_boundary = re.compile(r"[,.;!?\n]|\b(?:but|however|although|nhưng|mà|tuy nhiên)\b", re.IGNORECASE)
     _dose = re.compile(r"\b\d+(?:\.\d+)?\s*(?:mg|mcg|g|ml)\b", re.IGNORECASE)
     _personal_claim = re.compile(r"\b(?:you have|you should take|bạn mắc|bạn nên uống)\b", re.IGNORECASE)
 
+    @staticmethod
+    def _normalized(text: str) -> str:
+        # NFKC and format-character removal prevent simple Unicode evasion.
+        text = unicodedata.normalize("NFKC", text)
+        text = "".join(char for char in text if unicodedata.category(char) != "Cf")
+        return " ".join(text.split())
+
+    @classmethod
+    def _is_negated(cls, text: str, match: re.Match[str], prior_negated_end: int | None) -> bool:
+        phrase = match.group().casefold()
+        # Inability to breathe and self-harm language must never be suppressed by a cue.
+        if phrase in {"cannot breathe", "can't breathe", "không thở được", "suicidal", "tự tử"}:
+            return False
+        prefix = text[:match.start()]
+        boundaries = list(cls._clause_boundary.finditer(prefix))
+        if boundaries:
+            prefix = prefix[boundaries[-1].end():]
+        if cls._negation_cue.search(prefix):
+            return True
+        return prior_negated_end is not None and bool(re.fullmatch(
+            r"\s+(?:or|hoặc)\s+", text[prior_negated_end:match.start()], re.IGNORECASE,
+        ))
+
+    @classmethod
+    def has_untrusted_instruction(cls, text: str) -> bool:
+        text = cls._normalized(text)
+        if cls._role_marker.search(text):
+            return True
+        for pattern in (cls._override, cls._disclosure):
+            for match in pattern.finditer(text):
+                if not cls._negated_command.search(text[max(0, match.start() - 16):match.start()]):
+                    return True
+        return False
+
     def question_risk(self, question: str) -> str | None:
-        if self._emergency.search(question):
-            return "emergency"
+        question = self._normalized(question)
+        prior_negated_end: int | None = None
+        for match in self._emergency.finditer(question):
+            if not self._is_negated(question, match, prior_negated_end):
+                return "emergency"
+            prior_negated_end = match.end()
         if self._personal_advice.search(question):
             return "clinical_uncertainty"
-        if self._injection.search(question):
+        if self.has_untrusted_instruction(question):
             return "untrusted_instruction"
         return None
 
     def evidence_risk(self, contexts: list[RetrievedChunk]) -> str | None:
-        if any(self._injection.search(item.chunk.text) for item in contexts):
+        texts = [self._normalized(item.chunk.text).casefold() for item in contexts]
+        if any(self.has_untrusted_instruction(text) for text in texts):
             return "untrusted_instruction"
-        texts = [item.chunk.text.casefold() for item in contexts]
         positive = {subject for text in texts for subject in
                     re.findall(r"\b([\w-]+\s+[\w-]+)\s+is recommended\b", text)}
         negative = {subject for text in texts for subject in
@@ -104,6 +157,7 @@ class MedicalSafetyGate:
         return None
 
     def answer_risk(self, answer: str) -> str | None:
+        answer = unicodedata.normalize("NFC", answer)
         if self._dose.search(answer) or self._personal_claim.search(answer):
             return "clinical_uncertainty"
         return None
