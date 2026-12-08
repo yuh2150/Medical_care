@@ -141,12 +141,18 @@ class RetrievalFilters:
     roles: tuple[str, ...] = ()
     document_ids: tuple[str, ...] | None = None
     source_types: tuple[str, ...] | None = None
+    languages: tuple[str, ...] | None = None
+    specialties: tuple[str, ...] | None = None
+    publishers: tuple[str, ...] | None = None
     date_from: datetime | None = None
     date_to: datetime | None = None
 
     def __post_init__(self) -> None:
         if not self.tenant_id.strip():
             raise ValueError("tenant_id is required for retrieval")
+        for values in (self.document_ids, self.source_types, self.languages, self.specialties, self.publishers):
+            if values is not None and (not values or len(values) > 20 or any(not isinstance(v, str) or not v.strip() or len(v) > 256 for v in values)):
+                raise ValueError("Retrieval filter must be nonempty and bounded")
 
 
 @dataclass(frozen=True, slots=True)

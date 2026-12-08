@@ -13,6 +13,7 @@ from medical_ai.api.api.claims import router as claims_router
 from medical_ai.api.api.documents import router as documents_router
 from medical_ai.api.api.inference import router as inference_router
 from medical_ai.api.api.internal import router as internal_router
+from medical_ai.api.api.knowledge_graph import router as graph_router
 from medical_ai.api.api.rag import router as rag_router
 from medical_ai.api.dependencies.auth import auth_guard, validate_auth_settings
 from medical_ai.platform.observability.config import ObservabilitySettings
@@ -50,6 +51,7 @@ def create_api_application(container: ApplicationContainer) -> FastAPI:
     app.include_router(inference_router)
     app.include_router(internal_router)
     app.include_router(rag_router)
+    app.include_router(graph_router)
     app.include_router(agents_router)
     app.include_router(claims_router)
     app.include_router(documents_router)

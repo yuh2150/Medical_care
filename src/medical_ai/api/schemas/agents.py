@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 
 class AgentRunRequest(BaseModel):
-    message: str = Field(..., min_length=1)
+    message: str = Field(..., min_length=1, max_length=4000)
     image_path: str | None = Field(default=None, description="Optional image URI/path for ML inference")
     document_id: str | None = Field(default=None, description="Optional governed document identifier")
     claim_text: str | None = Field(default=None, min_length=1, max_length=4000)
@@ -19,6 +19,9 @@ class AgentRunRequest(BaseModel):
     tenant_id: str = Field(default="default", min_length=1)
     user_id: str | None = None
     request_id: str | None = None
+    conversation_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    rag_document_ids: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    max_retrieval_attempts: int = Field(default=1, ge=1, le=2)
 
 
 class AgentRunResponse(BaseModel):

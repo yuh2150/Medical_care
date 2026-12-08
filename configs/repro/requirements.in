@@ -1,0 +1,2 @@
+# Isolated reproducibility tooling; do not upgrade the canonical AI/test environment.
+dvc==3.67.1

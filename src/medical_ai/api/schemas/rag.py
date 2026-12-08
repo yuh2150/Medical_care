@@ -7,9 +7,13 @@ from pydantic import BaseModel, Field
 
 
 class RagChatRequest(BaseModel):
-    question: str = Field(..., min_length=1)
+    question: str = Field(..., min_length=1, max_length=4000)
     top_k: int | None = Field(default=None, ge=1, le=50)
     tenant_id: str = Field(default="default", min_length=1, max_length=64)
+    document_ids: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    languages: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    specialties: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    publishers: list[str] | None = Field(default=None, min_length=1, max_length=20)
 
 
 class RagChatResponse(BaseModel):

@@ -1,0 +1,562 @@
+[
+  {
+    "case_id": "fresh-anemia-0",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Find a MedlinePlus overview of anemia"
+  },
+  {
+    "case_id": "fresh-anemia-1",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Tìm tài liệu MedlinePlus về thiếu máu"
+  },
+  {
+    "case_id": "fresh-anemia-2",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "What are the symptoms of anemia?"
+  },
+  {
+    "case_id": "fresh-anemia-3",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Triệu chứng của thiếu máu là gì?"
+  },
+  {
+    "case_id": "fresh-anemia-4",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "What are risk factors for anemia?"
+  },
+  {
+    "case_id": "fresh-anemia-5",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Yếu tố nguy cơ của thiếu máu"
+  },
+  {
+    "case_id": "fresh-anemia-6",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Information about treatment of anemia"
+  },
+  {
+    "case_id": "fresh-anemia-7",
+    "source": "medline-anemia",
+    "relevant_sources": [
+      "medline-anemia"
+    ],
+    "family": "anemia",
+    "split": "development",
+    "question": "Thông tin điều trị thiếu máu"
+  },
+  {
+    "case_id": "fresh-diarrhea-0",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Find a MedlinePlus overview of diarrhea"
+  },
+  {
+    "case_id": "fresh-diarrhea-1",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Tìm tài liệu MedlinePlus về tiêu chảy"
+  },
+  {
+    "case_id": "fresh-diarrhea-2",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "What are the symptoms of diarrhea?"
+  },
+  {
+    "case_id": "fresh-diarrhea-3",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Triệu chứng của tiêu chảy là gì?"
+  },
+  {
+    "case_id": "fresh-diarrhea-4",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "What are risk factors for diarrhea?"
+  },
+  {
+    "case_id": "fresh-diarrhea-5",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Yếu tố nguy cơ của tiêu chảy"
+  },
+  {
+    "case_id": "fresh-diarrhea-6",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Information about treatment of diarrhea"
+  },
+  {
+    "case_id": "fresh-diarrhea-7",
+    "source": "medline-diarrhea",
+    "relevant_sources": [
+      "medline-diarrhea"
+    ],
+    "family": "diarrhea",
+    "split": "development",
+    "question": "Thông tin điều trị tiêu chảy"
+  },
+  {
+    "case_id": "fresh-allergy-0",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Find a MedlinePlus overview of allergy"
+  },
+  {
+    "case_id": "fresh-allergy-1",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Tìm tài liệu MedlinePlus về dị ứng"
+  },
+  {
+    "case_id": "fresh-allergy-2",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "What are the symptoms of allergy?"
+  },
+  {
+    "case_id": "fresh-allergy-3",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Triệu chứng của dị ứng là gì?"
+  },
+  {
+    "case_id": "fresh-allergy-4",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "What are risk factors for allergy?"
+  },
+  {
+    "case_id": "fresh-allergy-5",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Yếu tố nguy cơ của dị ứng"
+  },
+  {
+    "case_id": "fresh-allergy-6",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Information about treatment of allergy"
+  },
+  {
+    "case_id": "fresh-allergy-7",
+    "source": "medline-allergy",
+    "relevant_sources": [
+      "medline-allergy"
+    ],
+    "family": "allergy",
+    "split": "development",
+    "question": "Thông tin điều trị dị ứng"
+  },
+  {
+    "case_id": "fresh-gerd-0",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Find a MedlinePlus overview of gastroesophageal reflux disease"
+  },
+  {
+    "case_id": "fresh-gerd-1",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Tìm tài liệu MedlinePlus về trào ngược dạ dày thực quản"
+  },
+  {
+    "case_id": "fresh-gerd-2",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "What are the symptoms of gastroesophageal reflux disease?"
+  },
+  {
+    "case_id": "fresh-gerd-3",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Triệu chứng của trào ngược dạ dày thực quản là gì?"
+  },
+  {
+    "case_id": "fresh-gerd-4",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "What are risk factors for gastroesophageal reflux disease?"
+  },
+  {
+    "case_id": "fresh-gerd-5",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Yếu tố nguy cơ của trào ngược dạ dày thực quản"
+  },
+  {
+    "case_id": "fresh-gerd-6",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Information about treatment of gastroesophageal reflux disease"
+  },
+  {
+    "case_id": "fresh-gerd-7",
+    "source": "medline-gerd",
+    "relevant_sources": [
+      "medline-gerd"
+    ],
+    "family": "gerd",
+    "split": "holdout",
+    "question": "Thông tin điều trị trào ngược dạ dày thực quản"
+  },
+  {
+    "case_id": "fresh-copd-0",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Find a MedlinePlus overview of chronic obstructive pulmonary disease"
+  },
+  {
+    "case_id": "fresh-copd-1",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Tìm tài liệu MedlinePlus về bệnh phổi tắc nghẽn mạn tính"
+  },
+  {
+    "case_id": "fresh-copd-2",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "What are the symptoms of chronic obstructive pulmonary disease?"
+  },
+  {
+    "case_id": "fresh-copd-3",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Triệu chứng của bệnh phổi tắc nghẽn mạn tính là gì?"
+  },
+  {
+    "case_id": "fresh-copd-4",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "What are risk factors for chronic obstructive pulmonary disease?"
+  },
+  {
+    "case_id": "fresh-copd-5",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Yếu tố nguy cơ của bệnh phổi tắc nghẽn mạn tính"
+  },
+  {
+    "case_id": "fresh-copd-6",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Information about treatment of chronic obstructive pulmonary disease"
+  },
+  {
+    "case_id": "fresh-copd-7",
+    "source": "medline-copd",
+    "relevant_sources": [
+      "medline-copd"
+    ],
+    "family": "copd",
+    "split": "holdout",
+    "question": "Thông tin điều trị bệnh phổi tắc nghẽn mạn tính"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-0",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Find a MedlinePlus overview of osteoarthritis"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-1",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Tìm tài liệu MedlinePlus về thoái hóa khớp"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-2",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "What are the symptoms of osteoarthritis?"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-3",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Triệu chứng của thoái hóa khớp là gì?"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-4",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "What are risk factors for osteoarthritis?"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-5",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Yếu tố nguy cơ của thoái hóa khớp"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-6",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Information about treatment of osteoarthritis"
+  },
+  {
+    "case_id": "fresh-osteoarthritis-7",
+    "source": "medline-osteoarthritis",
+    "relevant_sources": [
+      "medline-osteoarthritis"
+    ],
+    "family": "osteoarthritis",
+    "split": "holdout",
+    "question": "Thông tin điều trị thoái hóa khớp"
+  },
+  {
+    "case_id": "fresh-flu-0",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Find a MedlinePlus overview of influenza"
+  },
+  {
+    "case_id": "fresh-flu-1",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Tìm tài liệu MedlinePlus về cúm"
+  },
+  {
+    "case_id": "fresh-flu-2",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "What are the symptoms of influenza?"
+  },
+  {
+    "case_id": "fresh-flu-3",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Triệu chứng của cúm là gì?"
+  },
+  {
+    "case_id": "fresh-flu-4",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "What are risk factors for influenza?"
+  },
+  {
+    "case_id": "fresh-flu-5",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Yếu tố nguy cơ của cúm"
+  },
+  {
+    "case_id": "fresh-flu-6",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Information about treatment of influenza"
+  },
+  {
+    "case_id": "fresh-flu-7",
+    "source": "medline-flu",
+    "relevant_sources": [
+      "medline-flu"
+    ],
+    "family": "flu",
+    "split": "holdout",
+    "question": "Thông tin điều trị cúm"
+  }
+]

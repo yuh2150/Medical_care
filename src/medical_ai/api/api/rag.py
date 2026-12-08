@@ -31,7 +31,7 @@ from medical_ai.rag.application.lifecycle import LifecycleActor, RagLifecycle
 from medical_ai.rag.application.orphan_inventory import RagOrphanInventory
 from medical_ai.rag.application.reliability import RagRetrievalUnavailable
 from medical_ai.rag.application.services import CanonicalRagService
-from medical_ai.rag.domain.models import IngestConflict
+from medical_ai.rag.domain.models import IngestConflict, RetrievalFilters
 
 router = APIRouter(prefix="/v1/rag", tags=["rag"])
 
@@ -340,6 +340,12 @@ def rag_chat(request: Request, payload: RagChatRequest, principal: Principal = D
             top_k=payload.top_k or 5,
             principal_ids=(principal.subject,),
             roles=tuple(principal.roles),
+            **({"retrieval_filters": RetrievalFilters(tenant_id=payload.tenant_id,
+                document_ids=tuple(payload.document_ids) if payload.document_ids else None,
+                languages=tuple(payload.languages) if payload.languages else None,
+                specialties=tuple(payload.specialties) if payload.specialties else None,
+                publishers=tuple(payload.publishers) if payload.publishers else None)}
+               if any((payload.document_ids, payload.languages, payload.specialties, payload.publishers)) else {}),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

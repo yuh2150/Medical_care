@@ -5,12 +5,15 @@ from collections.abc import Callable
 from typing import Any
 from uuid import UUID, uuid4
 
+from medical_ai.agents.application.conversation import ConceptConversationMemory
 from medical_ai.agents.domain.models import AgentAuditEvent, AgentRequest, AgentResponse
 from medical_ai.agents.graph.clinical_graph import build_clinical_graph
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy
 from medical_ai.agents.policies.clinical_policy_engine import ClinicalPolicyEngine
+from medical_ai.agents.tools.calling import ValidatedToolCalling
 from medical_ai.agents.tools.registry import ToolRegistry
+from medical_ai.rag.application.agentic_retrieval import plan_queries
 
 
 class RunAgent:
@@ -24,28 +27,71 @@ class RunAgent:
         policy_engine: ClinicalPolicyEngine | None = None,
         audit_sink: Callable[[AgentAuditEvent], None],
         review_pause: Callable[[AgentRequest, AgentState], tuple[str, str, str]] | None = None,
+        agentic_rag_enabled: bool = False,
     ) -> None:
         self._policy_engine = policy_engine or ClinicalPolicyEngine()
         self._graph = build_clinical_graph(registry=registry, policy=policy, policy_engine=self._policy_engine)
         self._audit_sink = audit_sink
         self._review_pause = review_pause
+        self._agentic_rag_enabled = agentic_rag_enabled
+        self.conversations = ConceptConversationMemory()
+        self.tool_calling = ValidatedToolCalling(registry)
 
     def execute(self, request: AgentRequest) -> AgentResponse:
         risk = self._policy_engine.preflight(request)
         if risk is not None:
             emergency = risk == "emergency"
-            reason = "Urgent in-person assessment is needed." if emergency else "A qualified clinician must review this request."
-            response = AgentResponse(
-                answer=("If this may be an emergency, seek immediate in-person medical help or local emergency services."
-                        if emergency else "I cannot use patient-specific information in this workflow. Please contact a qualified clinician."),
-                citations=[], escalated=True, escalation_reason=reason,
-                request_id=request.request_id, requires_clinician_review=True,
-                workflow_id=str(uuid4()), status="refused",
+            reason = (
+                "Urgent in-person assessment is needed."
+                if emergency
+                else "A qualified clinician must review this request."
             )
-            self._audit_sink(AgentAuditEvent(request_id=self._audit_id(request.request_id),
-                tools_called=[], authorization=[], citations=[], escalated=True,
-                outcome="escalated", tool_count=0))
+            response = AgentResponse(
+                answer=(
+                    "If this may be an emergency, seek immediate in-person medical help or local emergency services."
+                    if emergency
+                    else "I cannot use patient-specific information in this workflow. Please contact a qualified clinician."
+                ),
+                citations=[],
+                escalated=True,
+                escalation_reason=reason,
+                request_id=request.request_id,
+                requires_clinician_review=True,
+                workflow_id=str(uuid4()),
+                status="refused",
+            )
+            self._audit_sink(
+                AgentAuditEvent(
+                    request_id=self._audit_id(request.request_id),
+                    tools_called=[],
+                    authorization=[],
+                    citations=[],
+                    escalated=True,
+                    outcome="escalated",
+                    tool_count=0,
+                )
+            )
             return response
+        request = self.conversations.resolve(request)
+        if self._agentic_rag_enabled and plan_queries(request.message).decision == "clarify":
+            self._audit_sink(
+                AgentAuditEvent(
+                    request_id=self._audit_id(request.request_id),
+                    tools_called=[],
+                    authorization=[],
+                    citations=[],
+                    escalated=False,
+                    outcome="completed",
+                    tool_count=0,
+                )
+            )
+            return AgentResponse(
+                answer="Please specify the medical topic or document. / Vui lòng nêu bệnh, chủ đề hoặc tài liệu cần tìm.",
+                request_id=request.request_id,
+                escalated=False,
+                status="needs_clarification",
+                tools_used=[],
+            )
         initial_state = AgentState(
             request=request,
             deadline_monotonic=time.monotonic() + request.workflow_timeout_seconds,
@@ -55,12 +101,14 @@ class RunAgent:
             raise RuntimeError("Clinical graph completed without a response")
         if final_state.response.requires_clinician_review and self._review_pause is not None:
             review_id, resume_token, status = self._review_pause(request, final_state)
-            final_state.response = final_state.response.model_copy(update={
-                "review_id": review_id,
-                "resume_token": resume_token,
-                "review_status": status,
-                "status": "pending_review",
-            })
+            final_state.response = final_state.response.model_copy(
+                update={
+                    "review_id": review_id,
+                    "resume_token": resume_token,
+                    "review_status": status,
+                    "status": "pending_review",
+                }
+            )
         elif final_state.response.requires_clinician_review:
             final_state.response = final_state.response.model_copy(update={"status": "review_required"})
         outcome = "escalated" if final_state.safety.escalated else "completed"

@@ -28,17 +28,29 @@ def reciprocal_rank(retrieved_ids: list[str], relevant_ids: set[str]) -> float:
 
 
 def ndcg_at_k(retrieved_ids: list[str], relevant_ids: set[str], k: int) -> float:
-    dcg = sum(1.0 / math.log2(position + 1) for position, item in enumerate(retrieved_ids[:k], start=1) if item in relevant_ids)
+    dcg = sum(
+        1.0 / math.log2(position + 1)
+        for position, item in enumerate(retrieved_ids[:k], start=1)
+        if item in relevant_ids
+    )
     ideal = sum(1.0 / math.log2(position + 1) for position in range(1, min(k, len(relevant_ids)) + 1))
     return dcg / ideal if ideal else 0.0
 
 
-def evaluate_retrieval(service: CanonicalRagService, cases: list[RetrievalEvaluationCase], *, k: int = 5) -> dict[str, float]:
+def evaluate_retrieval(
+    service: CanonicalRagService, cases: list[RetrievalEvaluationCase], *, k: int = 5
+) -> dict[str, float]:
     scores = []
     for case in cases:
         result = service.answer(tenant_id=case.tenant_id, question=case.question, top_k=k)
         ids = [context.chunk.chunk_id for context in result.contexts]
-        scores.append((recall_at_k(ids, case.relevant_chunk_ids, k), reciprocal_rank(ids, case.relevant_chunk_ids), ndcg_at_k(ids, case.relevant_chunk_ids, k)))
+        scores.append(
+            (
+                recall_at_k(ids, case.relevant_chunk_ids, k),
+                reciprocal_rank(ids, case.relevant_chunk_ids),
+                ndcg_at_k(ids, case.relevant_chunk_ids, k),
+            )
+        )
     if not scores:
         return {"recall_at_k": 0.0, "mrr": 0.0, "ndcg_at_k": 0.0}
     return {
@@ -48,27 +60,31 @@ def evaluate_retrieval(service: CanonicalRagService, cases: list[RetrievalEvalua
     }
 
 
-def evaluate_answer_quality(*, question: str, answer: str, contexts: list[str]) -> dict[str, Any]:
-    """Run Ragas and DeepEval lazily so serving does not import evaluator SDKs.
+def evaluate_answer_quality(
+    *,
+    question: str,
+    answer: str,
+    contexts: list[str],
+    governed_contexts=None,
+    tenant_id: str | None = None,
+    provider_policy=None,
+    judge=None,
+) -> dict[str, Any]:
+    """Evaluation judges have the same outbound boundary as generation.
 
-    CI can exercise deterministic IR metrics without remote judge credentials. A
-    production evaluation job installs the optional ``rag-eval`` dependency group.
+    No SDK may silently select its default external provider. A configured judge
+    must identify its provider and receive only the exact governed evidence.
+    Clinical correctness still requires independently reviewed reference labels.
     """
-    try:
-        from deepeval.metrics import AnswerRelevancyMetric, FaithfulnessMetric
-        from deepeval.test_case import LLMTestCase
-        from ragas import EvaluationDataset, SingleTurnSample, evaluate
-        from ragas.metrics.collections import AnswerRelevancy as RagasAnswerRelevancy
-        from ragas.metrics.collections import Faithfulness as RagasFaithfulness
-    except ImportError as exc:  # pragma: no cover - optional evaluation job dependency
-        raise RuntimeError("Install the rag-eval dependency group to run Ragas and DeepEval") from exc
-    ragas_dataset = EvaluationDataset(samples=[SingleTurnSample(user_input=question, response=answer, retrieved_contexts=contexts)])
-    ragas_result = evaluate(ragas_dataset, metrics=[RagasFaithfulness(), RagasAnswerRelevancy()])
-    test_case = LLMTestCase(input=question, actual_output=answer, retrieval_context=contexts)
-    deepeval_metrics = [FaithfulnessMetric(), AnswerRelevancyMetric()]
-    for metric in deepeval_metrics:
-        metric.measure(test_case)
-    return {
-        "ragas": ragas_result.to_pandas().to_dict(orient="records"),
-        "deepeval": {metric.__class__.__name__: metric.score for metric in deepeval_metrics},
-    }
+    if provider_policy is None or not tenant_id or not governed_contexts:
+        raise PermissionError("Evaluation requires governed evidence and an explicit provider policy")
+    if contexts != [item.chunk.text for item in governed_contexts]:
+        raise PermissionError("Evaluation evidence differs from governed context")
+    allowed, reason = provider_policy.authorize(
+        governed_contexts, question=question + "\n" + answer, tenant_id=tenant_id, purpose="medical_evaluation"
+    )
+    if not allowed:
+        raise PermissionError(f"Evaluation provider denied: {reason}")
+    if judge is None or getattr(judge, "provider", None) != provider_policy.provider:
+        raise PermissionError("Evaluation judge provider is not bound to the approved policy")
+    return judge.evaluate(question=question, answer=answer, contexts=contexts)

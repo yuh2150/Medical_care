@@ -1,0 +1,13 @@
+from typing import Protocol
+
+from medical_ai.knowledge_graph.domain.models import Assertion, GraphScope, Mention
+
+
+class MedicalNerPort(Protocol):
+    def extract(self, text: str) -> list[Mention]: ...
+
+
+class GraphStorePort(Protocol):
+    def project(self, *, scope: GraphScope, assertions: list[Assertion]) -> int: ...
+    def lookup(self, *, scope: GraphScope, concept_ids: list[str]) -> list[str]: ...
+    def retire(self, *, tenant_id: str, document_id: str) -> None: ...

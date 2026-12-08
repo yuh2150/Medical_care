@@ -16,7 +16,11 @@ class OpenSearchBm25Retriever(SparseRetrieverPort):
     Requests are injectable so unit tests do not require a running cluster.
     """
 
-    def __init__(self, *, url: str, index_name: str, session: requests.Session | None = None, timeout_seconds: float = 5.0) -> None:
+    def __init__(self, *, url: str, index_name: str, session: requests.Session | None = None, timeout_seconds: float = 5.0,
+                 title_boost: float = 2.0) -> None:
+        if not 0.1 <= title_boost <= 10:
+            raise ValueError("BM25 title boost out of bounds")
+        self.title_boost = title_boost
         self._url, self._index_name = url.rstrip("/"), index_name
         self._session, self._timeout = session or requests.Session(), timeout_seconds
         self._bootstrapped = False
@@ -30,6 +34,8 @@ class OpenSearchBm25Retriever(SparseRetrieverPort):
             "parser_version": {"type": "keyword"}, "chunker_version": {"type": "keyword"},
             "embedding_version": {"type": "keyword"}, "index_version": {"type": "keyword"},
             "pipeline_version": {"type": "keyword"}, "review_status": {"type": "keyword"},
+            "language": {"type": "keyword"}, "specialty": {"type": "keyword"}, "publisher": {"type": "keyword"},
+            "license_id": {"type": "keyword"},
         }}}, timeout=self._timeout)
         if response.status_code not in (200, 201) and not (
             response.status_code == 400
@@ -119,6 +125,9 @@ class OpenSearchBm25Retriever(SparseRetrieverPort):
             clauses.append({"terms": {"document_id": list(filters.document_ids)}})
         if filters.source_types:
             clauses.append({"terms": {"source_type": list(filters.source_types)}})
+        for key, values in (("language", filters.languages), ("specialty", filters.specialties), ("publisher", filters.publishers)):
+            if values:
+                clauses.append({"terms": {key: list(values)}})
         # Authoritative ACL is checked against PostgreSQL after candidate retrieval.
         if filters.date_from or filters.date_to:
             bounds: dict[str, str] = {}
@@ -126,7 +135,7 @@ class OpenSearchBm25Retriever(SparseRetrieverPort):
             if filters.date_to: bounds["lte"] = filters.date_to.isoformat()
             clauses.append({"range": {"created_at": bounds}})
         body = {"size": limit, "query": {"bool": {"filter": clauses, "must": [{"multi_match": {
-            "query": query, "fields": ["title^2", "section^1.5", "content^1"], "type": "best_fields"}}]}}}
+            "query": query, "fields": [f"title^{self.title_boost:g}", "section^1.5", "content^1"], "type": "best_fields"}}]}}}
         response = self._session.post(f"{self._url}/{self._index_name}/_search", json=body, timeout=self._timeout)
         response.raise_for_status()
         hits = response.json().get("hits", {}).get("hits", [])

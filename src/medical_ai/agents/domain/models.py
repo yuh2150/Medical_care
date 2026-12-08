@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 
 class AgentRequest(BaseModel):
-    message: str = Field(min_length=1)
+    message: str = Field(min_length=1, max_length=4000)
     tenant_id: str = "default"
     user_id: str | None = None
     roles: set[str] = Field(default_factory=set)
@@ -30,6 +30,9 @@ class AgentRequest(BaseModel):
     tool_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
     retry_limit: int = Field(default=0, ge=0, le=2)
     workflow_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    conversation_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    rag_document_ids: list[str] | None = Field(default=None, min_length=1, max_length=20)
+    max_retrieval_attempts: int = Field(default=1, ge=1, le=2)
 
 
 class CitationReference(BaseModel):

@@ -94,7 +94,8 @@ class QdrantVectorIndex(VectorIndexPort):
 
     def search_filtered(self, *, vector: list[float], tenant_id: str, limit: int,
                         document_ids: tuple[str, ...] | None = None, source_types: tuple[str, ...] | None = None,
-                        acl_identities: tuple[str, ...] = ()) -> list[RetrievedChunk]:
+                        acl_identities: tuple[str, ...] = (), languages: tuple[str, ...] | None = None,
+                        specialties: tuple[str, ...] | None = None, publishers: tuple[str, ...] | None = None) -> list[RetrievedChunk]:
         if not tenant_id.strip():
             raise ValueError("tenant_id is required for Qdrant retrieval")
         must = [qmodels.FieldCondition(key="tenant_id", match=qmodels.MatchValue(value=tenant_id))]
@@ -103,6 +104,9 @@ class QdrantVectorIndex(VectorIndexPort):
             must.append(qmodels.FieldCondition(key="document_id", match=qmodels.MatchAny(any=list(document_ids))))
         if source_types:
             must.append(qmodels.FieldCondition(key="source_type", match=qmodels.MatchAny(any=list(source_types))))
+        for key, values in (("language", languages), ("specialty", specialties), ("publisher", publishers)):
+            if values:
+                must.append(qmodels.FieldCondition(key="metadata." + key, match=qmodels.MatchAny(any=list(values))))
         # ACL is checked against PostgreSQL chunk metadata after candidate retrieval.
         # Canonical ingests have no ACL payload and must remain retrievable within a tenant.
         result = self._get_client().query_points(
@@ -131,6 +135,19 @@ class QdrantVectorIndex(VectorIndexPort):
         if self._client is None:
             self._client = QdrantClient(url=self._url, timeout=5, check_compatibility=False)
         return self._client
+
+    def delete_document(self, *, tenant_id: str, document_id: str) -> None:
+        """Explicit index cleanup; retain raw source and database audit records."""
+        if not tenant_id.strip() or str(UUID(document_id)) != document_id:
+            raise ValueError("A tenant and canonical document UUID are required")
+        client = self._get_client()
+        if not client.collection_exists(self._collection_name):
+            return
+        client.delete(collection_name=self._collection_name, wait=True,
+            points_selector=qmodels.FilterSelector(filter=qmodels.Filter(must=[
+                qmodels.FieldCondition(key="tenant_id", match=qmodels.MatchValue(value=tenant_id)),
+                qmodels.FieldCondition(key="document_id", match=qmodels.MatchValue(value=document_id)),
+            ])))
 
     @staticmethod
     def _to_retrieved(point) -> RetrievedChunk:
@@ -161,10 +178,11 @@ class QdrantDenseRetriever(DenseRetrieverPort):
         # run blocking SDK/model work outside the event loop.
         import asyncio
 
-        retrieved = await asyncio.to_thread(
-            self._index.search_filtered, vector=self._embeddings.embed_query(query), tenant_id=filters.tenant_id, limit=limit,
-            document_ids=filters.document_ids, source_types=filters.source_types,
-        )
+        def blocking_search():
+            return self._index.search_filtered(vector=self._embeddings.embed_query(query), tenant_id=filters.tenant_id, limit=limit,
+                document_ids=filters.document_ids, source_types=filters.source_types,
+                languages=filters.languages, specialties=filters.specialties, publishers=filters.publishers)
+        retrieved = await asyncio.to_thread(blocking_search)
         result: list[RetrievalCandidate] = []
         for rank, item in enumerate(retrieved, start=1):
             metadata = item.chunk.metadata

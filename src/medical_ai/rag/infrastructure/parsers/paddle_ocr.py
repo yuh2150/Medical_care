@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from os import close
 from pathlib import Path
 from tempfile import mkstemp
@@ -26,12 +27,18 @@ class PaddleOcrFallback(OcrPort):
         close(descriptor)
         try:
             Path(source_path).write_bytes(content)
-            result = self._ocr.predict(source_path)
+            result = list(self._ocr.predict(source_path))
         finally:
             Path(source_path).unlink(missing_ok=True)
         values: list[str] = []
         for page in result:
             payload = page.json if hasattr(page, "json") else page
+            if callable(payload):
+                payload = payload()
+            if isinstance(payload, str):
+                payload = json.loads(payload)
+            if isinstance(payload, dict):
+                payload = payload.get("res", payload)
             if isinstance(payload, dict):
                 values.extend(str(value) for value in payload.get("rec_texts", []) if value)
         return "\n".join(values)

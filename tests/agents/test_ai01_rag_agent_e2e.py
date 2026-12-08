@@ -109,6 +109,18 @@ def test_langgraph_rag_agent_refuses_when_evidence_is_missing():
     assert response.json()["citations"] == []
 
 
+def test_public_rag_chat_rejects_oversized_question_before_retrieval(monkeypatch):
+    service = _service()
+    monkeypatch.setattr(service, "answer", lambda **_: pytest.fail("Oversized query reached retrieval"))
+
+    response = _client(service).post(
+        "/v1/rag/chat",
+        json={"question": "x" * 4001, "tenant_id": "clinic-a"},
+    )
+
+    assert response.status_code == 422
+
+
 def test_blocked_provider_policy_is_shared_by_direct_and_agent_routes(monkeypatch):
     service = _service(policy="blocked")
     _ingest_safe_evidence(service)

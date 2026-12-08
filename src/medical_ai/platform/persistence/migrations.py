@@ -19,10 +19,12 @@ def upgrade_database(engine: Engine) -> list[str]:
     with engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             connection.execute(text("SELECT pg_advisory_xact_lock(672459301)"))
-        connection.execute(text(
-            "CREATE TABLE IF NOT EXISTS schema_migrations ("
-            "version VARCHAR(4) PRIMARY KEY, name VARCHAR(255) NOT NULL, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
-        ))
+        connection.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS schema_migrations ("
+                "version VARCHAR(4) PRIMARY KEY, name VARCHAR(255) NOT NULL, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)"
+            )
+        )
         applied = set(connection.execute(text("SELECT version FROM schema_migrations")).scalars())
         if applied.difference(versions):
             raise RuntimeError("Database schema has an unknown or newer migration version")
@@ -35,12 +37,20 @@ def upgrade_database(engine: Engine) -> list[str]:
                 statement = raw.strip()
                 if not statement:
                     continue
+                if connection.dialect.name == "sqlite":
+                    statement = re.sub(
+                        r"\bSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY", statement, flags=re.IGNORECASE
+                    )
                 match = _ADD_COLUMN.match(statement)
-                if match and match.group(2) in {column["name"] for column in inspect(connection).get_columns(match.group(1))}:
+                if match and match.group(2) in {
+                    column["name"] for column in inspect(connection).get_columns(match.group(1))
+                }:
                     continue
                 connection.execute(text(statement))
-            connection.execute(text("INSERT INTO schema_migrations (version, name) VALUES (:version, :name)"),
-                               {"version": version, "name": script.name})
+            connection.execute(
+                text("INSERT INTO schema_migrations (version, name) VALUES (:version, :name)"),
+                {"version": version, "name": script.name},
+            )
             completed.append(version)
     return completed
 

@@ -16,6 +16,7 @@ from medical_ai.agents.tools.claim_verification_tool import ClaimVerificationToo
 from medical_ai.agents.tools.document_analysis_tool import DocumentAnalysisTool
 from medical_ai.agents.tools.document_tool import DocumentMetadataTool
 from medical_ai.agents.tools.evidence_validation_tool import EvidenceValidationTool
+from medical_ai.agents.tools.knowledge_graph_tool import KnowledgeGraphTool
 from medical_ai.agents.tools.ml_inference_tool import MlInferenceTool
 from medical_ai.agents.tools.patient_tools import PatientContextTool
 from medical_ai.agents.tools.rag_tool import RagTool
@@ -27,6 +28,9 @@ from medical_ai.claims.infrastructure.canonical_rag import CanonicalClaimEvidenc
 from medical_ai.core.settings import ApplicationSettings
 from medical_ai.documents.application.service import MedicalDocumentAnalysisService
 from medical_ai.documents.infrastructure.object_store import ObjectDocumentAnalysisStore
+from medical_ai.knowledge_graph.application.governance import AssertionGovernance
+from medical_ai.knowledge_graph.infrastructure.postgres import AssertionRepository
+from medical_ai.knowledge_graph.infrastructure.runtime import build_serving_graph
 from medical_ai.ml.application.predict_image import PredictImage
 from medical_ai.ml.application.skin_analysis import TrustworthySkinAnalysis
 from medical_ai.ml.infrastructure.local_vit import LocalVitSkinPredictor
@@ -42,8 +46,14 @@ from medical_ai.platform.persistence.langgraph_reviews import PostgresReviewChec
 from medical_ai.platform.persistence.sqlalchemy_jobs import SqlAlchemyUnitOfWork, init_db
 from medical_ai.platform.registry.mlflow_serving_registry import MlflowModelRegistry
 from medical_ai.platform.storage.s3_object_store import S3ObjectStore
+from medical_ai.rag.application.adaptive_graph import AdaptiveGraphRetriever
+from medical_ai.rag.application.agentic_retrieval import AdaptiveEvidenceRetriever
+from medical_ai.rag.application.graph_retrieval import GraphHybridRetriever
+from medical_ai.rag.application.medical_query import MedicalQueryProcessor
 from medical_ai.rag.application.provider_policy import OutboundLlmPolicy
+from medical_ai.rag.application.rank_blending import BlendedCandidateReranker
 from medical_ai.rag.application.retrieval import ContextBuilder, HybridRetriever
+from medical_ai.rag.application.semantic_chunking import SemanticChunker
 from medical_ai.rag.application.services import CanonicalRagService
 from medical_ai.rag.infrastructure.embeddings.bge_m3 import BgeM3Embedding
 from medical_ai.rag.infrastructure.llm.openai import OpenAiCompatibleLlm
@@ -72,11 +82,14 @@ class ApplicationContainer:
     claim_verification_service: ClaimVerificationService | None = None
     document_analysis_service: MedicalDocumentAnalysisService | None = None
     skin_analysis_service: TrustworthySkinAnalysis | None = None
+    graph_governance: AssertionGovernance | None = None
 
     def initialize_database(self) -> None:
         init_db(self.settings)
         if self.human_review_service is not None:
             self.human_review_service.setup()
+        if self.graph_governance is not None:
+            self.graph_governance.repository.setup()
 
     def preload_model(self) -> None:
         """Resolve and cache the configured MLflow model during application startup."""
@@ -99,11 +112,14 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
     settings = settings or ApplicationSettings.from_env()
     object_store = S3ObjectStore(settings)
     rag_repository = PostgresDocumentRepository(settings.database_url)
+    graph_governance = AssertionGovernance(AssertionRepository(settings.database_url),rag_repository) if settings.kg_storage_enabled else None
     checkpoint = Path(settings.skin_model_checkpoint)
     metadata = Path(settings.skin_model_metadata)
     if checkpoint.is_file() and metadata.is_file():
         model_predictor = LocalVitSkinPredictor(
-            checkpoint_path=str(checkpoint), metadata_path=str(metadata), model_name=settings.model_name,
+            checkpoint_path=str(checkpoint),
+            metadata_path=str(metadata),
+            model_name=settings.model_name,
             calibration_path=settings.skin_calibration_artifact,
             ood_threshold_path=settings.skin_ood_threshold_artifact,
         )
@@ -121,14 +137,39 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
     if settings.rag_retrieval_mode == "hybrid":
         if not settings.rag_bm25_enabled or not settings.rag_opensearch_url:
             raise RuntimeError("Hybrid RAG requires RAG_BM25_ENABLED=true and OPENSEARCH_URL")
-        sparse = OpenSearchBm25Retriever(url=settings.rag_opensearch_url, index_name=settings.rag_opensearch_index)
-        retriever = HybridRetriever(
-            dense=QdrantDenseRetriever(index=qdrant_index, embeddings=embeddings), sparse=sparse,
-            mode="hybrid", dense_top_k=settings.rag_dense_top_k, bm25_top_k=settings.rag_bm25_top_k,
-            fusion_top_k=settings.rag_fusion_top_k, rrf_k=settings.rag_rrf_k,
+        sparse = OpenSearchBm25Retriever(
+            url=settings.rag_opensearch_url,
+            index_name=settings.rag_opensearch_index,
+            title_boost=settings.rag_bm25_title_boost,
         )
-    candidate_reranker = (SentenceTransformersCrossEncoder(model_name=settings.rag_reranker_model)
-                          if settings.rag_reranker_enabled else None)
+        retriever = HybridRetriever(
+            dense=QdrantDenseRetriever(index=qdrant_index, embeddings=embeddings),
+            sparse=sparse,
+            mode="hybrid",
+            dense_top_k=settings.rag_dense_top_k,
+            bm25_top_k=settings.rag_bm25_top_k,
+            fusion_top_k=settings.rag_fusion_top_k,
+            rrf_k=settings.rag_rrf_k,
+        )
+    elif settings.rag_medical_query_enabled or settings.rag_agentic_enabled:
+        retriever = HybridRetriever(
+            dense=QdrantDenseRetriever(index=qdrant_index, embeddings=embeddings),
+            mode="dense",
+            dense_top_k=settings.rag_dense_top_k,
+        )
+    if settings.rag_agentic_enabled:
+        retriever = AdaptiveEvidenceRetriever(retriever)
+    candidate_reranker = (
+        BlendedCandidateReranker(
+            SentenceTransformersCrossEncoder(
+                model_name=settings.rag_reranker_model, include_title=settings.rag_reranker_include_title
+            ),
+            weight=settings.rag_reranker_weight,
+            candidate_limit=settings.rag_rerank_top_k,
+        )
+        if settings.rag_reranker_enabled
+        else None
+    )
     outbound_policy = OutboundLlmPolicy(
         settings.rag_outbound_llm_policy,
         provider=settings.rag_outbound_provider,
@@ -153,30 +194,57 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
         chunk_overlap=settings.rag_chunk_overlap,
         retriever=retriever,
         candidate_reranker=candidate_reranker,
-        context_builder=ContextBuilder(max_chunks=settings.rag_final_top_k),
+        context_builder=ContextBuilder(
+            max_chunks=settings.rag_final_top_k,
+            max_chunks_per_document=settings.rag_context_document_quota if settings.rag_medical_query_enabled else None,
+            token_budget=settings.rag_context_token_budget,
+        ),
         sparse_index=sparse,
         retrieval_observer=PrometheusRagRetrievalObserver(),
         outbound_llm_policy=outbound_policy,
         knowledge_classification=settings.rag_knowledge_classification,
         synthetic_demo_mode=settings.rag_synthetic_demo_mode,
+        query_processor=MedicalQueryProcessor() if settings.rag_medical_query_enabled else None,
+        semantic_chunker=SemanticChunker(embeddings) if settings.rag_semantic_chunking_enabled else None,
+        reranker_use_original_query=settings.rag_reranker_original_query,
     )
+    graph_retriever = None
+    if settings.kg_enabled:
+        if sparse is None:
+            raise ValueError("Hybrid GraphRAG requires existing BM25/OpenSearch configuration")
+        graph_retriever = build_serving_graph(settings, rag_repository)
+        from medical_ai.knowledge_graph.application.path_validation import PathCitationValidator
+
+        rag_service._graph_path_validator = PathCitationValidator(graph_retriever)
+        graph_hybrid = GraphHybridRetriever(
+            dense=QdrantDenseRetriever(index=qdrant_index, embeddings=embeddings), sparse=sparse, graph=graph_retriever
+        )
+        rag_service._retriever = (
+            AdaptiveEvidenceRetriever(graph_hybrid) if settings.rag_agentic_enabled else graph_hybrid
+        )
+        if settings.kg_adaptive_enabled:
+            rag_service._retriever = AdaptiveGraphRetriever(
+                dense=QdrantDenseRetriever(index=qdrant_index, embeddings=embeddings),
+                graph=graph_retriever,
+                enabled=True,
+            )
     predict_image = PredictImage(predictor=model_predictor, object_store=object_store)
     skin_analysis_service = (
         TrustworthySkinAnalysis(
             resolver=predict_image,
             predictor=model_predictor,
             artifacts=SkinArtifactStore(
-                object_store, retention_days=settings.skin_artifact_retention_days,
+                object_store,
+                retention_days=settings.skin_artifact_retention_days,
             ),
             metrics=ObservabilityMetrics(namespace=settings.service_name.replace("-", "_")),
             service_name=settings.service_name,
             audit_sink=lambda payload: log_audit_event("vision_inference", payload),
         )
-        if isinstance(model_predictor, LocalVitSkinPredictor) else None
+        if isinstance(model_predictor, LocalVitSkinPredictor)
+        else None
     )
-    claim_verification_service = ClaimVerificationService(
-        retriever=CanonicalClaimEvidenceRetriever(rag_service)
-    )
+    claim_verification_service = ClaimVerificationService(retriever=CanonicalClaimEvidenceRetriever(rag_service))
     document_analysis_service = MedicalDocumentAnalysisService(
         parser=DoclingDocumentParser(),
         ocr=PaddleOcrFallback(),
@@ -184,40 +252,62 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
         claim_verifier=claim_verification_service,
     )
     human_review_service = _build_human_review_service(
-        settings, rag_repository, outbound_policy, document_analysis_service, skin_analysis_service,
+        settings,
+        rag_repository,
+        outbound_policy,
+        document_analysis_service,
+        skin_analysis_service,
     )
     agent_tools = [
-            RagTool(rag_service),
-            EvidenceValidationTool(rag_repository),
-            MlInferenceTool(predict_image, skin_analysis_service=skin_analysis_service),
-            DocumentMetadataTool(rag_repository),
-            ClaimVerificationTool(claim_verification_service),
-            DocumentAnalysisTool(document_analysis_service),
+        RagTool(rag_service),
+        EvidenceValidationTool(rag_repository),
+        MlInferenceTool(predict_image, skin_analysis_service=skin_analysis_service),
+        DocumentMetadataTool(rag_repository),
+        ClaimVerificationTool(claim_verification_service),
+        DocumentAnalysisTool(document_analysis_service),
     ]
     if settings.ai08_synthetic_demo_enabled:
+        # Graph research data is never registered as an Agent tool, including demo mode.
         patients = build_demo_patient_adapter()
         booking_directory = build_demo_booking_directory()
         proposal_store = InMemoryProposalStore()
-        agent_tools.extend([
-            PatientContextTool(name, patients) for name in (
-                "get_patient_profile", "get_patient_history", "get_patient_social_context", "get_patient_summary",
-            )
-        ])
-        agent_tools.extend([
-            BookingTool(name, booking_directory, proposal_store, patients) for name in (
-                "search_specialties", "find_doctors", "get_available_slots",
-                "create_booking_proposal", "get_booking_proposal_status",
-            )
-        ])
+        agent_tools.extend(
+            [
+                PatientContextTool(name, patients)
+                for name in (
+                    "get_patient_profile",
+                    "get_patient_history",
+                    "get_patient_social_context",
+                    "get_patient_summary",
+                )
+            ]
+        )
+        agent_tools.extend(
+            [
+                BookingTool(name, booking_directory, proposal_store, patients)
+                for name in (
+                    "search_specialties",
+                    "find_doctors",
+                    "get_available_slots",
+                    "create_booking_proposal",
+                    "get_booking_proposal_status",
+                )
+            ]
+        )
+    if graph_retriever is not None:
+        agent_tools.append(KnowledgeGraphTool(graph_retriever))
     agent_runner = RunAgent(
         registry=ToolRegistry(agent_tools),
         policy=ClinicalPolicy(),
         audit_sink=_audit_agent_event,
+        agentic_rag_enabled=settings.rag_agentic_enabled,
         review_pause=(lambda request, state: _pause_agent_review(human_review_service, request, state))
-        if human_review_service is not None else None,
+        if human_review_service is not None
+        else None,
     )
     return ApplicationContainer(
         settings=settings,
+        graph_governance=graph_governance,
         model_predictor=model_predictor,
         predict_image=predict_image,
         model_registry=MlflowModelRegistry(),
@@ -256,26 +346,27 @@ def _build_human_review_service(
             raise ValueError("HITL_CHECKPOINT_ENCRYPTION_KEY must decode to 16, 24, or 32 bytes")
 
     def validate(record: ReviewRecord) -> tuple[bool, str]:
+        if not record.evidence:
+            return False, "no_verifiable_evidence"
         has_canonical_knowledge = False
         for evidence in record.evidence:
             document = rag_repository.get_document(document_id=evidence.document_id)
             if document is None:
                 if evidence.document_version == "skin-v1":
-                    if (
-                        skin_analysis_service is None
-                        or not skin_analysis_service.artifact_revision_valid(
-                            tenant_id=record.tenant_id,
-                            artifact_id=evidence.document_id,
-                            revision=evidence.approval_revision,
-                        )
+                    if skin_analysis_service is None or not skin_analysis_service.artifact_revision_valid(
+                        tenant_id=record.tenant_id,
+                        artifact_id=evidence.document_id,
+                        revision=evidence.approval_revision,
                     ):
                         return False, "skin_artifact_revision_changed"
                     continue
                 analysis = (
                     document_analysis_service.get(
-                        tenant_id=record.tenant_id, document_id=evidence.document_id,
+                        tenant_id=record.tenant_id,
+                        document_id=evidence.document_id,
                     )
-                    if document_analysis_service is not None else None
+                    if document_analysis_service is not None
+                    else None
                 )
                 if (
                     analysis is None
@@ -295,9 +386,7 @@ def _build_human_review_service(
             ):
                 return False, "knowledge_revision_or_approval_changed"
         if has_canonical_knowledge:
-            allowed, reason = outbound_policy.authorize_resume(
-                tenant_id=record.tenant_id, purpose="medical_knowledge"
-            )
+            allowed, reason = outbound_policy.authorize_resume(tenant_id=record.tenant_id, purpose="medical_knowledge")
             if not allowed:
                 return False, reason
         return True, "authorized"

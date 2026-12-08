@@ -1,0 +1,22 @@
+name: medicalcare-kg-integration
+services:
+  neo4j:
+    image: neo4j:5.26-community@sha256:0bf0ec1c55ca60ea3841fe33615921909b3dd355cd77c1f37ef121fb7192cc88
+    environment:
+      NEO4J_AUTH: neo4j/isolated-graph-test-only
+      NEO4J_server_memory_heap_initial__size: 256m
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+      NEO4J_dbms_security_procedures_unrestricted: ""
+    ports: ["127.0.0.1:57474:7474", "127.0.0.1:57687:7687"]
+    tmpfs: [/data, /logs]
+    mem_limit: 2g
+    healthcheck:
+      test: [CMD-SHELL, "cypher-shell -u neo4j -p isolated-graph-test-only 'RETURN 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+    networks: [graph_test]
+networks:
+  graph_test:
+    driver: bridge

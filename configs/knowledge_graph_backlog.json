@@ -1,0 +1,2596 @@
+{
+  "schema_version": 1,
+  "initiative": "Medical Knowledge Graph and GraphRAG",
+  "planning_status": "EXECUTION_AUTHORIZED",
+  "implementation_status": "IN_PROGRESS",
+  "scope": "AI/ML implementation authorized; isolated draft research graph only until independent approval",
+  "proposal": "docs/medical-knowledge-graph-proposal.md",
+  "source_evidence": "artifacts/evidence/knowledge_graph_review/source_inventory.json",
+  "baseline": {
+    "tests": 388,
+    "safety_gate": "20/20",
+    "lint": "PASS",
+    "dermatology_training": "SUSPENDED_BY_USER",
+    "preserve_abstained": true
+  },
+  "constraints": [
+    "Retain Qdrant and OpenSearch",
+    "PostgreSQL remains authoritative for approval/ACL/version",
+    "No evidence-free medical relations",
+    "Document approval does not grant assertion approval",
+    "No raw user/model Cypher",
+    "No automatic clinical approval",
+    "Provider policies remain fail-closed",
+    "All numeric targets are proposed, not measured results"
+  ],
+  "external_dependencies": [
+    "Independently approved medical corpus",
+    "Clinical annotators and independent assertion reviewers",
+    "Verified ontology/model/source licences",
+    "Approved compute/storage budget for any new graph deployment",
+    "Explicit approved providers/purposes if outbound extraction or generation/evaluation is used"
+  ],
+  "tasks": [
+    {
+      "id": "KG-001",
+      "status": "COMPLETED",
+      "priority": "P0",
+      "area": "Contracts",
+      "title": "Define evidence-bound graph contracts and schema",
+      "module": "src/medical_ai/knowledge_graph/domain/; application/ports.py",
+      "depends_on": [],
+      "reuse": [
+        "ClinicalKnowledgeGovernance",
+        "VerifiedEvidenceChunk",
+        "RetrievalFilters"
+      ],
+      "external_dependencies": [],
+      "acceptance_criteria": [
+        "Seven entity types and five predicates have validated semantic domain/range",
+        "Reified assertions preserve evidence, polarity, context, tenant and version",
+        "Separate source approval, assertion review and snapshot activation",
+        "No clinical instance data invented"
+      ],
+      "validation": [
+        "Schema invalid-range, missing-evidence and cross-tenant contract tests"
+      ],
+      "deliverables": [
+        "Versioned domain contracts",
+        "Graph schema and validation specification"
+      ],
+      "updated_at": "2026-12-05T11:45:02.894976+00:00",
+      "evidence": [
+        "configs/knowledge_graph/schema.json",
+        "artifacts/evidence/knowledge_graph/schema-junit.xml"
+      ],
+      "implementation_details": {
+        "entity_types": 7,
+        "predicates": 5,
+        "source_assertion_snapshot_approval_separate": true,
+        "test_scope": "nonclinical protocol invariants"
+      },
+      "blockers": []
+    },
+    {
+      "id": "KG-002",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Ontology",
+      "title": "Versioned ontology and licence registry",
+      "module": "knowledge_graph/infrastructure/ontologies/; configs/knowledge_graph/ontology_registry.yaml",
+      "depends_on": [
+        "KG-001"
+      ],
+      "reuse": [
+        "KnowledgeSource rights gates",
+        "Immutable corpus receipts"
+      ],
+      "external_dependencies": [
+        "Verified vocabulary licences and permitted use; UMLS/UTS if selected"
+      ],
+      "acceptance_criteria": [
+        "Each vocabulary has namespace, release, hash, licence and usage constraints",
+        "MeSH/RxNorm/UMLS/SNOMED mappings enabled only when individually permitted",
+        "Vietnamese aliases reviewed with source provenance",
+        "NIL/local identity cannot impersonate an ontology identifier"
+      ],
+      "validation": [
+        "Denied licence, unknown release, deprecated term and namespace collision tests"
+      ],
+      "deliverables": [
+        "Terminology manifests",
+        "Local licensed terminology cache"
+      ],
+      "updated_at": "2026-12-06T04:12:00.502270+00:00",
+      "evidence": [
+        "artifacts\\ontology\\mesh2026\\draft-registry.json",
+        "artifacts\\ontology\\mesh2026\\result.json",
+        "artifacts\\ontology\\mesh2026\\mesh-terms.html",
+        "artifacts\\ontology\\mesh2026\\desc2026.gz",
+        "artifacts\\ontology\\mesh2026\\wikidata-licence.html",
+        "artifacts\\ontology\\mesh2026\\wikidata-vi.json",
+        "configs\\knowledge_graph\\ontology_registry.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\19f97079cc7741ebb945de8bea061632\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\fbeddb0fa0cf479984d3650c91fab2e8\\result.json"
+      ],
+      "implementation_details": {
+        "actual_documents": 42,
+        "actual_source_chunks": 447,
+        "predicted_mentions_exact_spans_verified": 3668,
+        "candidate_assertions_exact_evidence_verified": 70,
+        "chunk_languages": {
+          "en": 419,
+          "vi": 28
+        },
+        "reviewed_samples": 0,
+        "clinical_approvals": 0,
+        "source_family_split_exclusive": true,
+        "split_chunk_counts": {
+          "development": 88,
+          "holdout": 122,
+          "unassigned_do_not_evaluate": 237
+        },
+        "enabled_ontology_mappings": 0,
+        "ontology_namespaces": [
+          "LOCAL",
+          "MESH",
+          "RXNORM",
+          "SNOMEDCT",
+          "UMLS"
+        ],
+        "packet_sha256": "048ba5f522669c347cd745a9842ec7b07be7a1943c2c2d0448311b0b45398223",
+        "blocker_type": "EXPERT_REVIEW",
+        "licensed_draft_registry": "artifacts\\ontology\\mesh2026\\draft-registry.json"
+      },
+      "blockers": [
+        "Licensed MeSH 2026/CC0 Vietnamese draft terms imported separately. Serving registry remains disabled until independent alias/type review; licence permission does not grant clinical approval."
+      ],
+      "blocker_classification": {
+        "technical": [],
+        "expert": [
+          "Review bilingual aliases and coarse semantic types"
+        ]
+      }
+    },
+    {
+      "id": "KG-003",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Evaluation data",
+      "title": "Build independently reviewed EN/VI IE and GraphRAG benchmark",
+      "module": "knowledge_graph/evaluation/; graph benchmark manifests",
+      "depends_on": [
+        "KG-001",
+        "KG-002"
+      ],
+      "reuse": [
+        "Frozen development/holdout machinery",
+        "Licensed corpus and source manifests"
+      ],
+      "external_dependencies": [
+        "Approved corpus",
+        "Clinical annotators and adjudicator"
+      ],
+      "acceptance_criteria": [
+        "Real exact spans, concept IDs, relations, negation/context and source qrels reviewed independently",
+        "Group-disjoint model development/test and query development/holdout",
+        "Single/multi-hop, NIL, conflicts, unsupported and lifecycle cases covered",
+        "Sample counts, annotation agreement and unresolved cases retained; no model-generated gold labels"
+      ],
+      "validation": [
+        "Split overlap and manifest integrity checks",
+        "Independent adjudication receipt validation"
+      ],
+      "deliverables": [
+        "Versioned reviewed benchmark",
+        "Annotation guide and agreement evidence"
+      ],
+      "updated_at": "2026-12-06T04:12:00.593072+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\review\\fbeddb0fa0cf479984d3650c91fab2e8\\independent-review-packet.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\fbeddb0fa0cf479984d3650c91fab2e8\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\19f97079cc7741ebb945de8bea061632\\independent-review-packet.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\19f97079cc7741ebb945de8bea061632\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\ncbi_disease\\evaluations\\fb87bc36718447aa988815a2499e5bc5\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\ncbi_disease\\manifest.json",
+        "artifacts\\evidence\\knowledge_graph\\ncbi_disease\\mirror-licence.txt"
+      ],
+      "implementation_details": {
+        "actual_documents": 42,
+        "actual_source_chunks": 447,
+        "predicted_mentions_exact_spans_verified": 3668,
+        "candidate_assertions_exact_evidence_verified": 70,
+        "chunk_languages": {
+          "en": 419,
+          "vi": 28
+        },
+        "reviewed_samples": 0,
+        "clinical_approvals": 0,
+        "source_family_split_exclusive": true,
+        "split_chunk_counts": {
+          "development": 88,
+          "holdout": 122,
+          "unassigned_do_not_evaluate": 237
+        },
+        "enabled_ontology_mappings": 0,
+        "ontology_namespaces": [
+          "LOCAL",
+          "MESH",
+          "RXNORM",
+          "SNOMEDCT",
+          "UMLS"
+        ],
+        "packet_sha256": "048ba5f522669c347cd745a9842ec7b07be7a1943c2c2d0448311b0b45398223"
+      },
+      "blockers": [
+        "Current corpus packet has no locally invented gold. Published independent NCBI English disease annotations are evaluated separately; seven-type Vietnamese, relation and clinical GraphRAG QA adjudication remain unavailable."
+      ],
+      "blocker_classification": {
+        "technical": [],
+        "expert": [
+          "Seven-type Vietnamese, relation and clinical multi-hop/QA gold missing"
+        ]
+      }
+    },
+    {
+      "id": "KG-004",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Medical NER",
+      "title": "Evaluate seven-type Medical NER in English and Vietnamese",
+      "module": "knowledge_graph/application/entity_extraction.py; infrastructure/ner/",
+      "depends_on": [
+        "KG-001",
+        "KG-003"
+      ],
+      "reuse": [
+        "medical_entities dictionary baseline",
+        "Local Transformers and artifact manifests"
+      ],
+      "external_dependencies": [
+        "Permitted model weights and evaluation data"
+      ],
+      "acceptance_criteria": [
+        "Disease, Symptom, Drug, Treatment, RiskFactor, Anatomy and MedicalProcedure return exact offsets",
+        "Model/tokenizer/label mapping revisions retained",
+        "Proposed strict macro F1 >= 0.85; per type/language >= 0.75 with reported counts and CI",
+        "Confidence never grants clinical approval"
+      ],
+      "validation": [
+        "Exact-span/type EN/VI evaluation",
+        "Unicode/OCR/overlapping span tests",
+        "CPU/GPU memory and latency profiling"
+      ],
+      "deliverables": [
+        "NER adapter behind optional dependency group",
+        "Measured evaluation and model manifest"
+      ],
+      "updated_at": "2026-12-06T04:12:02.575877+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+        "artifacts\\benchmarks\\fresh\\biored\\holdout-consumption.json",
+        "artifacts\\evidence\\knowledge_graph\\development_diagnosis\\ef75aa7e4821427da518f6b3a94d25cd\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\1d74816dd82441d4aa4a01cd6b0eb595\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+      ],
+      "implementation_details": {
+        "scope": {
+          "tenant_id": "kb-049e970e2cb94541",
+          "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+          "lane": "draft_research",
+          "max_hops": 2,
+          "limit": 100,
+          "document_ids": null
+        },
+        "counts": {
+          "documents": 42,
+          "chunks": 447,
+          "mentions": 3668,
+          "assertions": 70,
+          "rejected": 0
+        },
+        "concepts": 1223,
+        "entity_type_counts": {
+          "Disease": 378,
+          "RiskFactor": 50,
+          "Treatment": 80,
+          "Drug": 142,
+          "MedicalProcedure": 113,
+          "Symptom": 341,
+          "Anatomy": 119
+        },
+        "predicate_counts": {
+          "HAS_SYMPTOM": 51,
+          "TREATS": 15,
+          "ASSOCIATED_WITH": 4
+        },
+        "polarity_counts": {
+          "UNCERTAIN": 43,
+          "ASSERTED": 24,
+          "NEGATED": 3
+        },
+        "elapsed_seconds": 215.21267050000006,
+        "projection_replay_assertions": 70,
+        "clinical_approvals": 0,
+        "ontology_links_verified": 0,
+        "cross_tenant_isolation": true,
+        "serving_lane_denied": true,
+        "ner_quality_metrics": null,
+        "relation_quality_metrics": null,
+        "reason": "No independently reviewed clinical gold labels",
+        "draft_ontology_candidates": 307,
+        "linking_decisions": {},
+        "relation_diagnostics": {
+          "mention_pairs": 7545,
+          "no_explicit_relation_cue": 6788,
+          "typed_relation_rejected": 177,
+          "draft_candidates": 76,
+          "overlap_or_distance": 504
+        },
+        "draft_terminology_registry": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\draft-terminology-registry.json",
+        "checkpoint_path": "artifacts\\evidence\\knowledge_advanced\\049e970e2cb9454194d42c08cae0c95b\\result.json",
+        "model_manifest": "artifacts/evidence/knowledge_graph/model_assets.json",
+        "development_model_fingerprints": {
+          "artifacts\\models\\medical_ner\\28e1fd5446d4429ba48818e0590d38f5\\result.json": "54d98db0cd42e62342b866cb580894d425059bb45759d4541f3a7f465e43b1ab",
+          "artifacts\\evidence\\knowledge_graph\\linking_development\\4ade4925d87a4c00914648c99078eff1\\result.json": "6bdb3994db98d39759e035f857e7a84ed829d1b43d66227077e8fec0fbe6d39b"
+        },
+        "cuda_peak_allocated_bytes": 4034629632,
+        "measured_development_v2": {
+          "executed_at": "2026-12-06T04:12:02.560106+00:00",
+          "medical_holdout": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+          "medical_uncertainty": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\uncertainty.json",
+          "cross_store_synchronization": "artifacts\\evidence\\knowledge_graph\\synchronization\\0af8175881c14d2f944e56f876a346e8\\result.json",
+          "fresh_retrieval": "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\result.json",
+          "graph": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+          "regression": "artifacts\\evidence\\regression\\fae41f78369e47799466d6075519db6b\\result.json",
+          "ner": {
+            "gliner_disease_symptom_family": {
+              "tp": 520,
+              "predicted": 875,
+              "gold": 917,
+              "precision": 0.5942857142857143,
+              "recall": 0.5670665212649946,
+              "f1": 0.5803571428571429,
+              "seconds": 48.88854599999945
+            },
+            "biomedical_family": {
+              "tp": 790,
+              "predicted": 1007,
+              "gold": 917,
+              "precision": 0.7845084409136047,
+              "recall": 0.861504907306434,
+              "f1": 0.8212058212058212,
+              "seconds": 3.53059450000012
+            }
+          },
+          "linking": {
+            "oracle_mentions": 917,
+            "supported_mesh_mentions": 857,
+            "unsupported_is_not_proven_clinical_nil": true,
+            "candidate_recall_at_64": 0.8168028004667445,
+            "semantic": {
+              "supported_accuracy": 0.5624270711785297,
+              "accepted": 503,
+              "accepted_precision": 0.9582504970178927,
+              "coverage": 0.5485278080697928,
+              "seconds": 52.94608709999818
+            },
+            "baseline": {
+              "supported_accuracy": 0.43990665110851807,
+              "accepted": 392,
+              "accepted_precision": 0.9617346938775511,
+              "coverage": 0.42748091603053434,
+              "seconds": 7.612013800001364
+            }
+          },
+          "native_association": {
+            "native_association": {
+              "tp": 9,
+              "fp": 115,
+              "fn": 15,
+              "precision": 0.07258064516129033,
+              "recall": 0.375,
+              "f1": 0.12162162162162163
+            },
+            "literal_baseline": {
+              "tp": 2,
+              "fp": 87,
+              "fn": 22,
+              "precision": 0.02247191011235955,
+              "recall": 0.08333333333333333,
+              "f1": 0.035398230088495575
+            },
+            "pairs": 687,
+            "oracle_entities": true,
+            "canonical_five_predicates_validated": false
+          },
+          "retrieval_metrics": {
+            "dense": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.16554999996879,
+              "latency_p95_ms": 44.67550000003939,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "bm25": {
+              "mrr": 0.3541666666666667,
+              "recall_at_k": 0.4375,
+              "ndcg_at_k": 0.3663345697591741,
+              "latency_p50_ms": 8.071649999919828,
+              "latency_p95_ms": 13.711999999941327,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid": {
+              "mrr": 0.5567584325396825,
+              "recall_at_k": 0.6875,
+              "ndcg_at_k": 0.5694426479171398,
+              "latency_p50_ms": 38.03295000000162,
+              "latency_p95_ms": 48.560100000031525,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid_rerank": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 646.5266499999416,
+              "latency_p95_ms": 738.2500999999593,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "graph_rag": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 788.0289000000857,
+              "latency_p95_ms": 1290.3129999999692,
+              "graph_hit_rate": 0.375,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "adaptive_graph": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.71925000003739,
+              "latency_p95_ms": 52.58659999981319,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            }
+          },
+          "graph_counts": {
+            "documents": 42,
+            "chunks": 447,
+            "mentions": 3668,
+            "assertions": 70,
+            "rejected": 0
+          },
+          "graph_concepts": 1223,
+          "graph_predicates": {
+            "HAS_SYMPTOM": 51,
+            "TREATS": 15,
+            "ASSOCIATED_WITH": 4
+          },
+          "regression_counts": {
+            "tests": 434,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "graph_rag_default_enabled": false,
+          "clinical_approvals": 0,
+          "generation_calls": 0,
+          "dermatology_training": "SUSPENDED_BY_USER",
+          "seven_type_en_vi_acceptance": "BLOCKED",
+          "five_predicate_clinical_acceptance": "BLOCKED",
+          "new_holdout_consumed_do_not_tune": true,
+          "vi_dataset_blocker": "ViMedNER repository does not provide an explicit dataset reuse licence; article licence alone was not treated as dataset permission"
+        }
+      },
+      "blockers": [
+        "Fresh English disease/phenotype F1 remains below 0.85 macro gate; seven entity types and Vietnamese unvalidated",
+        "Independent medical EN/VI relation/reasoning labels and genuine approvals required; generation requires an authorized provider and approved corpus."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Measured English Disease F1 below gate; domain NER quality work remains"
+        ],
+        "expert": [
+          "Independent seven-type EN/VI labels"
+        ]
+      }
+    },
+    {
+      "id": "KG-005",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Entity linking",
+      "title": "Normalization, contextual linking and NIL/ambiguity handling",
+      "module": "knowledge_graph/application/entity_linking.py",
+      "depends_on": [
+        "KG-002",
+        "KG-004"
+      ],
+      "reuse": [
+        "NFC normalization",
+        "BGE-M3 candidate retrieval",
+        "Metadata filters"
+      ],
+      "external_dependencies": [
+        "Reviewed terminology aliases"
+      ],
+      "acceptance_criteria": [
+        "Preserve Vietnamese diacritics and offsets; distinguish drug ingredient/form/strength",
+        "Links bind namespace, release and semantic type",
+        "Proposed accuracy@1 >= 0.90 on linkable mentions; report NIL precision/recall and coverage",
+        "Ambiguous or unsupported concepts remain NIL and may ask clarification"
+      ],
+      "validation": [
+        "Ambiguous abbreviation, alias, brand/ingredient, homonym and cross-language cases"
+      ],
+      "deliverables": [
+        "Entity linker port and implementation",
+        "Development-selected thresholds"
+      ],
+      "updated_at": "2026-12-06T04:12:02.682106+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+        "artifacts\\benchmarks\\fresh\\biored\\holdout-consumption.json",
+        "artifacts\\evidence\\knowledge_graph\\linking_development\\4ade4925d87a4c00914648c99078eff1\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\linking_development\\4ade4925d87a4c00914648c99078eff1\\development-observations.json",
+        "artifacts\\evidence\\knowledge_graph\\development_diagnosis\\ef75aa7e4821427da518f6b3a94d25cd\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\1d74816dd82441d4aa4a01cd6b0eb595\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+      ],
+      "implementation_details": {
+        "scope": {
+          "tenant_id": "kb-049e970e2cb94541",
+          "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+          "lane": "draft_research",
+          "max_hops": 2,
+          "limit": 100,
+          "document_ids": null
+        },
+        "counts": {
+          "documents": 42,
+          "chunks": 447,
+          "mentions": 3668,
+          "assertions": 70,
+          "rejected": 0
+        },
+        "concepts": 1223,
+        "entity_type_counts": {
+          "Disease": 378,
+          "RiskFactor": 50,
+          "Treatment": 80,
+          "Drug": 142,
+          "MedicalProcedure": 113,
+          "Symptom": 341,
+          "Anatomy": 119
+        },
+        "predicate_counts": {
+          "HAS_SYMPTOM": 51,
+          "TREATS": 15,
+          "ASSOCIATED_WITH": 4
+        },
+        "polarity_counts": {
+          "UNCERTAIN": 43,
+          "ASSERTED": 24,
+          "NEGATED": 3
+        },
+        "elapsed_seconds": 215.21267050000006,
+        "projection_replay_assertions": 70,
+        "clinical_approvals": 0,
+        "ontology_links_verified": 0,
+        "cross_tenant_isolation": true,
+        "serving_lane_denied": true,
+        "ner_quality_metrics": null,
+        "relation_quality_metrics": null,
+        "reason": "No independently reviewed clinical gold labels",
+        "draft_ontology_candidates": 307,
+        "linking_decisions": {},
+        "relation_diagnostics": {
+          "mention_pairs": 7545,
+          "no_explicit_relation_cue": 6788,
+          "typed_relation_rejected": 177,
+          "draft_candidates": 76,
+          "overlap_or_distance": 504
+        },
+        "draft_terminology_registry": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\draft-terminology-registry.json",
+        "checkpoint_path": "artifacts\\evidence\\knowledge_advanced\\049e970e2cb9454194d42c08cae0c95b\\result.json",
+        "model_manifest": "artifacts/evidence/knowledge_graph/model_assets.json",
+        "development_model_fingerprints": {
+          "artifacts\\models\\medical_ner\\28e1fd5446d4429ba48818e0590d38f5\\result.json": "54d98db0cd42e62342b866cb580894d425059bb45759d4541f3a7f465e43b1ab",
+          "artifacts\\evidence\\knowledge_graph\\linking_development\\4ade4925d87a4c00914648c99078eff1\\result.json": "6bdb3994db98d39759e035f857e7a84ed829d1b43d66227077e8fec0fbe6d39b"
+        },
+        "cuda_peak_allocated_bytes": 4034629632,
+        "measured_development_v2": {
+          "executed_at": "2026-12-06T04:12:02.560106+00:00",
+          "medical_holdout": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+          "medical_uncertainty": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\uncertainty.json",
+          "cross_store_synchronization": "artifacts\\evidence\\knowledge_graph\\synchronization\\0af8175881c14d2f944e56f876a346e8\\result.json",
+          "fresh_retrieval": "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\result.json",
+          "graph": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+          "regression": "artifacts\\evidence\\regression\\fae41f78369e47799466d6075519db6b\\result.json",
+          "ner": {
+            "gliner_disease_symptom_family": {
+              "tp": 520,
+              "predicted": 875,
+              "gold": 917,
+              "precision": 0.5942857142857143,
+              "recall": 0.5670665212649946,
+              "f1": 0.5803571428571429,
+              "seconds": 48.88854599999945
+            },
+            "biomedical_family": {
+              "tp": 790,
+              "predicted": 1007,
+              "gold": 917,
+              "precision": 0.7845084409136047,
+              "recall": 0.861504907306434,
+              "f1": 0.8212058212058212,
+              "seconds": 3.53059450000012
+            }
+          },
+          "linking": {
+            "oracle_mentions": 917,
+            "supported_mesh_mentions": 857,
+            "unsupported_is_not_proven_clinical_nil": true,
+            "candidate_recall_at_64": 0.8168028004667445,
+            "semantic": {
+              "supported_accuracy": 0.5624270711785297,
+              "accepted": 503,
+              "accepted_precision": 0.9582504970178927,
+              "coverage": 0.5485278080697928,
+              "seconds": 52.94608709999818
+            },
+            "baseline": {
+              "supported_accuracy": 0.43990665110851807,
+              "accepted": 392,
+              "accepted_precision": 0.9617346938775511,
+              "coverage": 0.42748091603053434,
+              "seconds": 7.612013800001364
+            }
+          },
+          "native_association": {
+            "native_association": {
+              "tp": 9,
+              "fp": 115,
+              "fn": 15,
+              "precision": 0.07258064516129033,
+              "recall": 0.375,
+              "f1": 0.12162162162162163
+            },
+            "literal_baseline": {
+              "tp": 2,
+              "fp": 87,
+              "fn": 22,
+              "precision": 0.02247191011235955,
+              "recall": 0.08333333333333333,
+              "f1": 0.035398230088495575
+            },
+            "pairs": 687,
+            "oracle_entities": true,
+            "canonical_five_predicates_validated": false
+          },
+          "retrieval_metrics": {
+            "dense": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.16554999996879,
+              "latency_p95_ms": 44.67550000003939,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "bm25": {
+              "mrr": 0.3541666666666667,
+              "recall_at_k": 0.4375,
+              "ndcg_at_k": 0.3663345697591741,
+              "latency_p50_ms": 8.071649999919828,
+              "latency_p95_ms": 13.711999999941327,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid": {
+              "mrr": 0.5567584325396825,
+              "recall_at_k": 0.6875,
+              "ndcg_at_k": 0.5694426479171398,
+              "latency_p50_ms": 38.03295000000162,
+              "latency_p95_ms": 48.560100000031525,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid_rerank": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 646.5266499999416,
+              "latency_p95_ms": 738.2500999999593,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "graph_rag": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 788.0289000000857,
+              "latency_p95_ms": 1290.3129999999692,
+              "graph_hit_rate": 0.375,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "adaptive_graph": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.71925000003739,
+              "latency_p95_ms": 52.58659999981319,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            }
+          },
+          "graph_counts": {
+            "documents": 42,
+            "chunks": 447,
+            "mentions": 3668,
+            "assertions": 70,
+            "rejected": 0
+          },
+          "graph_concepts": 1223,
+          "graph_predicates": {
+            "HAS_SYMPTOM": 51,
+            "TREATS": 15,
+            "ASSOCIATED_WITH": 4
+          },
+          "regression_counts": {
+            "tests": 434,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "graph_rag_default_enabled": false,
+          "clinical_approvals": 0,
+          "generation_calls": 0,
+          "dermatology_training": "SUSPENDED_BY_USER",
+          "seven_type_en_vi_acceptance": "BLOCKED",
+          "five_predicate_clinical_acceptance": "BLOCKED",
+          "new_holdout_consumed_do_not_tune": true,
+          "vi_dataset_blocker": "ViMedNER repository does not provide an explicit dataset reuse licence; article licence alone was not treated as dataset permission"
+        }
+      },
+      "blockers": [
+        "Fresh supported MeSH accuracy remains below 0.90; source candidate coverage and abstention need further development with a new untouched evaluation",
+        "Independent medical EN/VI relation/reasoning labels and genuine approvals required; generation requires an authorized provider and approved corpus."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Measured linking accuracy below gate; candidate recall/NIL quality work remains"
+        ],
+        "expert": [
+          "Alias/type/ambiguity adjudication"
+        ]
+      }
+    },
+    {
+      "id": "KG-006",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Relation extraction",
+      "title": "Extract only evidence-supported relation/triple candidates",
+      "module": "knowledge_graph/application/relation_extraction.py",
+      "depends_on": [
+        "KG-003",
+        "KG-004",
+        "KG-005"
+      ],
+      "reuse": [
+        "DeterministicClaimExtractor qualifiers",
+        "Safety and outbound provider policy"
+      ],
+      "external_dependencies": [
+        "Clinical relation annotations",
+        "Approved extraction provider only if outbound is selected"
+      ],
+      "acceptance_criteria": [
+        "Five predicates require exact evidence quotes and linked subject/object",
+        "Negation, modality, temporality and population context preserved",
+        "No co-occurrence, similarity, model knowledge or path completion creates a positive fact",
+        "Proposed relation precision >= 0.95, contraindication precision >= 0.98 with sample counts/CI; all candidates unapproved"
+      ],
+      "validation": [
+        "Directed triple and qualifier evaluation",
+        "Unsupported, negated, hypothetical, injection and invalid-span rejection"
+      ],
+      "deliverables": [
+        "Typed relation candidate extractor",
+        "Model/ruleset provenance and evaluation"
+      ],
+      "updated_at": "2026-12-06T06:18:42.771658+00:00",
+      "evidence": [
+        "artifacts\\models\\relation_context_classifier\\92fd77a52ad844338ce5b726ea39b37b\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\relation_v3\\5a897bc8f59a4d05b724c53212067c52\\result.json",
+        "artifacts\\models\\relation_encoder\\01abbcb0a06944c799c99dc51b46f830\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+        "artifacts\\benchmarks\\fresh\\biored\\holdout-consumption.json",
+        "artifacts\\evidence\\knowledge_graph\\association_development\\2f3e1dadac324421956122506e56e6f0\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\association_development\\2f3e1dadac324421956122506e56e6f0\\development-observations.json",
+        "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\benchmark.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\1d74816dd82441d4aa4a01cd6b0eb595\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+      ],
+      "implementation_details": {
+        "model": "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext",
+        "revision": "e1354b7a3a09615f6aba48dfad4b7a613eef7062",
+        "licence": "MIT",
+        "source_hashes": {
+          "scripts/train_contextual_relation_classifier.py": "b849b1d742a1d1c58c87d80db6ce7b83b5f915e14ede074aef1110080187a85e",
+          "src/medical_ai/knowledge_graph/application/relation_development.py": "e12c3a4f8769578656bb60b6fb15ead18ce5d87cb9ae952c5f9935bfafa683c8"
+        },
+        "history": [
+          {
+            "epoch": 1,
+            "loss_sum": 353.23283940553665,
+            "selected": {
+              "threshold": 0.08182284981012344,
+              "tp": 17,
+              "fp": 163,
+              "fn": 29,
+              "precision": 0.09444444444444444,
+              "recall": 0.3695652173913043,
+              "f1": 0.1504424778761062
+            },
+            "precision_gate": null
+          },
+          {
+            "epoch": 2,
+            "loss_sum": 244.09461551904678,
+            "selected": {
+              "threshold": 0.09033472836017609,
+              "tp": 15,
+              "fp": 106,
+              "fn": 31,
+              "precision": 0.12396694214876033,
+              "recall": 0.32608695652173914,
+              "f1": 0.17964071856287425
+            },
+            "precision_gate": null
+          },
+          {
+            "epoch": 3,
+            "loss_sum": 170.92050032317638,
+            "selected": {
+              "threshold": 0.09417650103569031,
+              "tp": 14,
+              "fp": 79,
+              "fn": 32,
+              "precision": 0.15053763440860216,
+              "recall": 0.30434782608695654,
+              "f1": 0.2014388489208633
+            },
+            "precision_gate": null
+          }
+        ],
+        "selected": {
+          "threshold": 0.09417650103569031,
+          "tp": 14,
+          "fp": 79,
+          "fn": 32,
+          "precision": 0.15053763440860216,
+          "recall": 0.30434782608695654,
+          "f1": 0.2014388489208633
+        },
+        "training_pairs": 2396,
+        "native_training_distribution": {
+          "Association": 101,
+          "Negative_Correlation": 243,
+          "NONE": 1665,
+          "Positive_Correlation": 387
+        },
+        "ambiguous_native_pairs_excluded": 0,
+        "development_pairs": 990,
+        "development_positive_eligible": 46,
+        "labels": [
+          "NONE",
+          "Association",
+          "Positive_Correlation",
+          "Negative_Correlation",
+          "OTHER"
+        ],
+        "loss": "sqrt-balanced native multiclass cross entropy",
+        "epochs": 3,
+        "batch_size": 8,
+        "learning_rate": 2e-05,
+        "seed": 42,
+        "checkpoint": "artifacts\\models\\relation_context_classifier\\92fd77a52ad844338ce5b726ea39b37b\\best",
+        "checkpoint_files": {
+          "added_tokens.json": "69c67968ea0e219992676f314c526e5d7d5703f70bc8c5598e1c670eea3c4254",
+          "config.json": "22b51de28ffcb05cb4a4e118028520896a731c8c7db4d9a420dea24cca99ae20",
+          "model.safetensors": "be9e44b0b1970e97802ce7b46b1d28fc81ca2dbb35926ea0730b029859812233",
+          "special_tokens_map.json": "b8dbff84070f33b3381e59702b426c56a443d9b4fa2e1c9fb7060cccc37c5436",
+          "tokenizer.json": "58e5fbe0484ad7e15719d2dd6e10d0cd30e642bdb630c68f00470494c0e0f88a",
+          "tokenizer_config.json": "53f26dd6d32bb4c61d4fd7e18ddd3c30a6584a0aeb84b7758c8dc4d4d88360eb",
+          "vocab.txt": "79489a52be45e6fa033521e8ce8e4f62aedc0a742ee2aa6fc04667e5b0b1454d"
+        },
+        "holdout_read": false,
+        "clinical_approvals": 0,
+        "graph_emission_allowed": false,
+        "promotion_allowed": false,
+        "required_precision": 0.95,
+        "reason": "Development experiment; five canonical predicates, clinical review and new independent holdout acceptance still missing"
+      },
+      "blockers": [
+        "Native contextual model development measured; canonical precision/clinical review/new independent evaluation not satisfied."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Section/cross-chunk coreference and source-pattern coverage limited"
+        ],
+        "expert": [
+          "Clinical relation/contraindication precision and F1 gold"
+        ]
+      }
+    },
+    {
+      "id": "KG-007",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Assertion approval",
+      "title": "Independent assertion review and durable revisions",
+      "module": "knowledge_graph/application/assertion_review.py; PostgreSQL assertion review records",
+      "depends_on": [
+        "KG-001",
+        "KG-006"
+      ],
+      "reuse": [
+        "Existing governance CAS/audit pattern",
+        "HumanReviewService concepts; explicit assertion-specific contract required"
+      ],
+      "external_dependencies": [
+        "Independent clinical reviewers; two reviewers proposed for contraindications"
+      ],
+      "acceptance_criteria": [
+        "Document approval cannot auto-approve extracted assertions",
+        "Reviewer permissions, actor separation, exact evidence revision and CAS enforced",
+        "Unreviewed/rejected/conflicting assertions cannot serve as clinical facts",
+        "Changed source/extractor/ontology requires appropriate new review; no approval inheritance by similarity"
+      ],
+      "validation": [
+        "Submitter self-approval, stale revision, missing evidence and role-denial tests"
+      ],
+      "deliverables": [
+        "Assertion review workflow",
+        "Append-only decisions and evidence binding"
+      ],
+      "updated_at": "2026-12-06T04:11:37.829517+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\integration\\1d3d38c5378d45648653bbd0c50cd797\\result.json"
+      ],
+      "implementation_details": {
+        "actual_backends": [
+          "PostgreSQL",
+          "Neo4j 5.26 Community"
+        ],
+        "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+        "projection_assertions": 70,
+        "orphan_assertions": 0,
+        "replay_idempotent": true,
+        "unique_constraint_enforced": true,
+        "actual_rollback_verified": true,
+        "actual_read_only_query_timeout_verified": true,
+        "timeout_recovery_elapsed_seconds": 0.36629199999993034,
+        "postgres_graph_alternative_agrees": true,
+        "postgres_lookup_ms": 9.187000000110856,
+        "neo4j_lookup_ms": 8.295300000099814,
+        "cross_tenant_empty": true,
+        "unknown_snapshot_member_denied": true,
+        "retired_evidence_denied_during_real_projection_lag": true,
+        "actual_authoritative_projection_outbox_worker": true,
+        "real_connection_failure_retry_and_recovery": true,
+        "dead_letter_events": 1,
+        "isolated_schema": "kg_lifecycle_0f9ddfbb8aff408682e02e3e16c06109",
+        "retired_actual_assertions": 12,
+        "source_corpus_modified": false,
+        "jwt_submit_verified": true,
+        "submitter_approval_denied": true,
+        "actor_override_denied": true,
+        "clinical_approvals": 0
+      },
+      "blockers": [
+        "Draft engineering lifecycle/query/governance executed; independent reviewed assertions and approved serving graph acceptance cannot be exercised without clinical approvals"
+      ],
+      "blocker_classification": {
+        "technical": [],
+        "expert": [
+          "Genuine reviewer/source/assertion approvals and positive review acceptance"
+        ]
+      }
+    },
+    {
+      "id": "KG-008",
+      "status": "COMPLETED",
+      "priority": "P1",
+      "area": "Graph storage",
+      "title": "Optional isolated Neo4j adapter with PostgreSQL fallback design",
+      "module": "knowledge_graph/infrastructure/repositories/neo4j_graph.py; infrastructure/compose/knowledge-graph.integration.yaml",
+      "depends_on": [
+        "KG-001"
+      ],
+      "reuse": [
+        "Isolated integration stack pattern",
+        "PostgreSQL source of truth"
+      ],
+      "external_dependencies": [
+        "Authorized graph compute/storage",
+        "Edition/licence and tenant isolation decision"
+      ],
+      "acceptance_criteria": [
+        "Official driver/server compatibility and image digest pinned",
+        "Idempotent transactions and tenant-scoped uniqueness constraints",
+        "Community single-database/RBAC limits explicitly addressed with isolated deployment; no false DB-level isolation claim",
+        "PostgreSQL graph-store alternative evaluated if extra service is not justified"
+      ],
+      "validation": [
+        "Real database connectivity, uniqueness, rollback, timeout and scope tests"
+      ],
+      "deliverables": [
+        "GraphStorePort adapter",
+        "Isolated deployment configuration and operational evidence"
+      ],
+      "updated_at": "2026-12-06T04:11:37.745842+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\integration\\1d3d38c5378d45648653bbd0c50cd797\\result.json",
+        "infrastructure/compose/knowledge-graph.integration.yaml"
+      ],
+      "implementation_details": {
+        "actual_backends": [
+          "PostgreSQL",
+          "Neo4j 5.26 Community"
+        ],
+        "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+        "projection_assertions": 70,
+        "orphan_assertions": 0,
+        "replay_idempotent": true,
+        "unique_constraint_enforced": true,
+        "actual_rollback_verified": true,
+        "actual_read_only_query_timeout_verified": true,
+        "timeout_recovery_elapsed_seconds": 0.36629199999993034,
+        "postgres_graph_alternative_agrees": true,
+        "postgres_lookup_ms": 9.187000000110856,
+        "neo4j_lookup_ms": 8.295300000099814,
+        "cross_tenant_empty": true,
+        "unknown_snapshot_member_denied": true,
+        "retired_evidence_denied_during_real_projection_lag": true,
+        "actual_authoritative_projection_outbox_worker": true,
+        "real_connection_failure_retry_and_recovery": true,
+        "dead_letter_events": 1,
+        "isolated_schema": "kg_lifecycle_0f9ddfbb8aff408682e02e3e16c06109",
+        "retired_actual_assertions": 12,
+        "source_corpus_modified": false,
+        "jwt_submit_verified": true,
+        "submitter_approval_denied": true,
+        "actor_override_denied": true,
+        "clinical_approvals": 0
+      },
+      "blockers": []
+    },
+    {
+      "id": "KG-009",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Graph construction",
+      "title": "Build approved graph projection and immutable snapshots",
+      "module": "knowledge_graph/application/graph_construction.py; infrastructure/outbox_worker.py",
+      "depends_on": [
+        "KG-005",
+        "KG-006",
+        "KG-007",
+        "KG-008"
+      ],
+      "reuse": [
+        "Ingestion versions",
+        "MinIO receipts",
+        "PostgreSQL delivery/outbox patterns"
+      ],
+      "external_dependencies": [
+        "Approved document versions and reviewed assertions"
+      ],
+      "acceptance_criteria": [
+        "Only current approved source and assertion revisions enter serving projection",
+        "Every assertion has exact evidence and licensed ontology provenance",
+        "Build manifest binds corpus/schema/ontology/extractor hashes",
+        "Replay/retry idempotent; snapshot activation uses revision and does not fabricate clinical approval"
+      ],
+      "validation": [
+        "Two real builds and delivery retry produce no duplicate serving assertions",
+        "Draft, revoked, orphan and wrong-hash sources excluded"
+      ],
+      "deliverables": [
+        "Versioned graph snapshots",
+        "Build/replay integrity evidence"
+      ],
+      "updated_at": "2026-12-06T04:09:20.304814+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\mentions-for-independent-review.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\1d74816dd82441d4aa4a01cd6b0eb595\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+      ],
+      "implementation_details": {
+        "scope": {
+          "tenant_id": "kb-049e970e2cb94541",
+          "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+          "lane": "draft_research",
+          "max_hops": 2,
+          "limit": 100,
+          "document_ids": null
+        },
+        "counts": {
+          "documents": 42,
+          "chunks": 447,
+          "mentions": 3668,
+          "assertions": 70,
+          "rejected": 0
+        },
+        "concepts": 1223,
+        "entity_type_counts": {
+          "Disease": 378,
+          "RiskFactor": 50,
+          "Treatment": 80,
+          "Drug": 142,
+          "MedicalProcedure": 113,
+          "Symptom": 341,
+          "Anatomy": 119
+        },
+        "predicate_counts": {
+          "HAS_SYMPTOM": 51,
+          "TREATS": 15,
+          "ASSOCIATED_WITH": 4
+        },
+        "polarity_counts": {
+          "UNCERTAIN": 43,
+          "ASSERTED": 24,
+          "NEGATED": 3
+        },
+        "elapsed_seconds": 215.21267050000006,
+        "projection_replay_assertions": 70,
+        "clinical_approvals": 0,
+        "ontology_links_verified": 0,
+        "cross_tenant_isolation": true,
+        "serving_lane_denied": true,
+        "ner_quality_metrics": null,
+        "relation_quality_metrics": null,
+        "reason": "No independently reviewed clinical gold labels",
+        "draft_ontology_candidates": 307,
+        "linking_decisions": {},
+        "relation_diagnostics": {
+          "mention_pairs": 7545,
+          "no_explicit_relation_cue": 6788,
+          "typed_relation_rejected": 177,
+          "draft_candidates": 76,
+          "overlap_or_distance": 504
+        },
+        "draft_terminology_registry": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\draft-terminology-registry.json",
+        "checkpoint_path": "artifacts\\evidence\\knowledge_advanced\\049e970e2cb9454194d42c08cae0c95b\\result.json",
+        "model_manifest": "artifacts/evidence/knowledge_graph/model_assets.json",
+        "development_model_fingerprints": {
+          "artifacts\\models\\medical_ner\\28e1fd5446d4429ba48818e0590d38f5\\result.json": "54d98db0cd42e62342b866cb580894d425059bb45759d4541f3a7f465e43b1ab",
+          "artifacts\\evidence\\knowledge_graph\\linking_development\\4ade4925d87a4c00914648c99078eff1\\result.json": "6bdb3994db98d39759e035f857e7a84ed829d1b43d66227077e8fec0fbe6d39b"
+        },
+        "cuda_peak_allocated_bytes": 4034629632
+      },
+      "blockers": [
+        "Actual draft execution implemented; independent EN/VI gold labels, reviewed ontology aliases and clinical approvals missing; full acceptance not claimed"
+      ],
+      "blocker_classification": {
+        "technical": [],
+        "expert": [
+          "Verified terminology mappings and independent source/assertion approval before activation"
+        ]
+      }
+    },
+    {
+      "id": "KG-010",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Lifecycle",
+      "title": "Graph update, revoke, delete and reconciliation",
+      "module": "knowledge_graph/application/lifecycle.py; graph outbox/reconcile worker",
+      "depends_on": [
+        "KG-009"
+      ],
+      "reuse": [
+        "Canonical prepare/promote/reindex/revalidation",
+        "Source governance transitions"
+      ],
+      "external_dependencies": [],
+      "acceptance_criteria": [
+        "Source revoke/delete blocks use through PostgreSQL immediately despite projection lag",
+        "New versions invalidate dependent assertion approvals appropriately",
+        "Removing one evidence source retains other independent support correctly",
+        "Retry, dead-letter, recovery and reconciliation retain audit and source lineage"
+      ],
+      "validation": [
+        "Real update/delete/revoke/reindex, delayed event and worker failure tests",
+        "Zero stale accepted evidence under version races"
+      ],
+      "deliverables": [
+        "Lifecycle event handlers",
+        "Measured lag and consistency evidence"
+      ],
+      "updated_at": "2026-12-06T06:21:07.377748+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\concurrency\\6fdc49a3bfcf4a129e29048c87a7d622\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\integration\\1d3d38c5378d45648653bbd0c50cd797\\result.json"
+      ],
+      "implementation_details": {
+        "source_snapshot": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20",
+        "scope": {
+          "tenant_id": "kb-049e970e2cb94541",
+          "snapshot_id": "kg_concurrency_89b2edc8c05a46b19b02acdf74934b80",
+          "lane": "draft_research",
+          "max_hops": 2,
+          "limit": 100,
+          "document_ids": null
+        },
+        "workers": 3,
+        "rounds": [
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            5,
+            5,
+            5
+          ],
+          [
+            5,
+            0,
+            5
+          ],
+          [
+            0,
+            0,
+            0
+          ]
+        ],
+        "outbox": {
+          "events": 70,
+          "delivered": 70,
+          "attempts": 70,
+          "max_attempts": 1
+        },
+        "neo4j_assertions": 70,
+        "tenant_isolation": true,
+        "source_corpus_modified": false,
+        "clinical_approvals": 0,
+        "scope_limit": "Bounded concurrent transaction-lock delivery and idempotent projection; not long-lived scheduling or approved clinical operating acceptance"
+      },
+      "blockers": [
+        "Bounded concurrency verified; long-lived scheduling and genuine approved-source/revoke clinical operating acceptance remain unvalidated."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Scheduling/concurrent-worker/long-lived reconciliation acceptance not validated"
+        ],
+        "expert": [
+          "Approved version/revoke and independent clinical support cases"
+        ]
+      }
+    },
+    {
+      "id": "KG-011",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Graph query",
+      "title": "Bounded evidence-returning graph lookup templates",
+      "module": "knowledge_graph/application/graph_query.py",
+      "depends_on": [
+        "KG-005",
+        "KG-008",
+        "KG-009",
+        "KG-010"
+      ],
+      "reuse": [
+        "RetrievalFilters",
+        "Canonical evidence revalidation"
+      ],
+      "external_dependencies": [],
+      "acceptance_criteria": [
+        "Parameter-only template allowlist; no user/model Cypher or write/procedure access",
+        "One-hop default, at most two hops, explicit result/deadline budgets",
+        "Every hop tenant/snapshot scoped; all returned evidence revalidated in PostgreSQL",
+        "Path discovery never creates an inferred clinical relation"
+      ],
+      "validation": [
+        "Cycle/hub explosion, query injection, ACL/cross-tenant, stale snapshot and timeout tests"
+      ],
+      "deliverables": [
+        "GraphQueryPort and safe queries",
+        "Real bounded traversal evidence"
+      ],
+      "updated_at": "2026-12-06T04:11:37.994303+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\integration\\1d3d38c5378d45648653bbd0c50cd797\\result.json"
+      ],
+      "implementation_details": {
+        "actual_backends": [
+          "PostgreSQL",
+          "Neo4j 5.26 Community"
+        ],
+        "snapshot_id": "07d21923e63545a4bf6f662453445e20",
+        "projection_assertions": 70,
+        "orphan_assertions": 0,
+        "replay_idempotent": true,
+        "unique_constraint_enforced": true,
+        "actual_rollback_verified": true,
+        "actual_read_only_query_timeout_verified": true,
+        "timeout_recovery_elapsed_seconds": 0.36629199999993034,
+        "postgres_graph_alternative_agrees": true,
+        "postgres_lookup_ms": 9.187000000110856,
+        "neo4j_lookup_ms": 8.295300000099814,
+        "cross_tenant_empty": true,
+        "unknown_snapshot_member_denied": true,
+        "retired_evidence_denied_during_real_projection_lag": true,
+        "actual_authoritative_projection_outbox_worker": true,
+        "real_connection_failure_retry_and_recovery": true,
+        "dead_letter_events": 1,
+        "isolated_schema": "kg_lifecycle_0f9ddfbb8aff408682e02e3e16c06109",
+        "retired_actual_assertions": 12,
+        "source_corpus_modified": false,
+        "jwt_submit_verified": true,
+        "submitter_approval_denied": true,
+        "actor_override_denied": true,
+        "clinical_approvals": 0
+      },
+      "blockers": [
+        "Draft engineering lifecycle/query/governance executed; independent reviewed assertions and approved serving graph acceptance cannot be exercised without clinical approvals"
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Lookup/ambiguity coverage requires further development; safety refusals must remain intact"
+        ],
+        "expert": [
+          "Approved serving graph acceptance"
+        ]
+      }
+    },
+    {
+      "id": "KG-012",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "GraphRAG retrieval",
+      "title": "Fuse graph evidence with existing dense and BM25 retrieval",
+      "module": "rag/application/graph_retrieval.py; rag/application/multisource_fusion.py",
+      "depends_on": [
+        "KG-011"
+      ],
+      "reuse": [
+        "Qdrant",
+        "OpenSearch",
+        "RRF",
+        "BGE reranker",
+        "ContextBuilder",
+        "CanonicalRagService"
+      ],
+      "external_dependencies": [],
+      "acceptance_criteria": [
+        "Graph hits become original authoritative source chunks, not generated fact text",
+        "Named-list fusion preserves provenance and prevents duplicate scoring",
+        "Graph weights/Top-K/context policy selected only on development",
+        "Graph failure falls back to authorized hybrid evidence without relaxing gates"
+      ],
+      "validation": [
+        "Three-source fusion, candidate identity, scope, dedup and timeout integration tests"
+      ],
+      "deliverables": [
+        "Optional graph retrieval branch",
+        "Frozen development configuration"
+      ],
+      "updated_at": "2026-12-06T04:12:02.865118+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\agent\\9cfdb75a112b404b8ff17428a741c5d5\\result.json"
+      ],
+      "implementation_details": {
+        "transport": "Actual LangGraph with real Neo4j and PostgreSQL; internal test identity, not external user authentication",
+        "cases": [
+          {
+            "query": "knowledge graph asthma",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          },
+          {
+            "query": "graph lookup hypertension",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          },
+          {
+            "query": "đồ thị tri thức về bệnh lao",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          }
+        ],
+        "explicit_graph_tool_selection_accuracy": 1.0,
+        "evaluation_scope": "Three explicit routing regressions; not clinical intent validation",
+        "missing_scope_denied": true,
+        "arbitrary_cypher_argument_denied": true,
+        "draft_graph_leaked_to_agent": false,
+        "canonical_graph_rag_refused_unapproved_sources": true,
+        "actual_clinical_approvals": 0,
+        "generation_calls": 0,
+        "graph_default_enabled": false,
+        "measured_development_v2": {
+          "executed_at": "2026-12-06T04:12:02.560106+00:00",
+          "medical_holdout": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+          "medical_uncertainty": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\uncertainty.json",
+          "cross_store_synchronization": "artifacts\\evidence\\knowledge_graph\\synchronization\\0af8175881c14d2f944e56f876a346e8\\result.json",
+          "fresh_retrieval": "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\result.json",
+          "graph": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+          "regression": "artifacts\\evidence\\regression\\fae41f78369e47799466d6075519db6b\\result.json",
+          "ner": {
+            "gliner_disease_symptom_family": {
+              "tp": 520,
+              "predicted": 875,
+              "gold": 917,
+              "precision": 0.5942857142857143,
+              "recall": 0.5670665212649946,
+              "f1": 0.5803571428571429,
+              "seconds": 48.88854599999945
+            },
+            "biomedical_family": {
+              "tp": 790,
+              "predicted": 1007,
+              "gold": 917,
+              "precision": 0.7845084409136047,
+              "recall": 0.861504907306434,
+              "f1": 0.8212058212058212,
+              "seconds": 3.53059450000012
+            }
+          },
+          "linking": {
+            "oracle_mentions": 917,
+            "supported_mesh_mentions": 857,
+            "unsupported_is_not_proven_clinical_nil": true,
+            "candidate_recall_at_64": 0.8168028004667445,
+            "semantic": {
+              "supported_accuracy": 0.5624270711785297,
+              "accepted": 503,
+              "accepted_precision": 0.9582504970178927,
+              "coverage": 0.5485278080697928,
+              "seconds": 52.94608709999818
+            },
+            "baseline": {
+              "supported_accuracy": 0.43990665110851807,
+              "accepted": 392,
+              "accepted_precision": 0.9617346938775511,
+              "coverage": 0.42748091603053434,
+              "seconds": 7.612013800001364
+            }
+          },
+          "native_association": {
+            "native_association": {
+              "tp": 9,
+              "fp": 115,
+              "fn": 15,
+              "precision": 0.07258064516129033,
+              "recall": 0.375,
+              "f1": 0.12162162162162163
+            },
+            "literal_baseline": {
+              "tp": 2,
+              "fp": 87,
+              "fn": 22,
+              "precision": 0.02247191011235955,
+              "recall": 0.08333333333333333,
+              "f1": 0.035398230088495575
+            },
+            "pairs": 687,
+            "oracle_entities": true,
+            "canonical_five_predicates_validated": false
+          },
+          "retrieval_metrics": {
+            "dense": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.16554999996879,
+              "latency_p95_ms": 44.67550000003939,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "bm25": {
+              "mrr": 0.3541666666666667,
+              "recall_at_k": 0.4375,
+              "ndcg_at_k": 0.3663345697591741,
+              "latency_p50_ms": 8.071649999919828,
+              "latency_p95_ms": 13.711999999941327,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid": {
+              "mrr": 0.5567584325396825,
+              "recall_at_k": 0.6875,
+              "ndcg_at_k": 0.5694426479171398,
+              "latency_p50_ms": 38.03295000000162,
+              "latency_p95_ms": 48.560100000031525,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid_rerank": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 646.5266499999416,
+              "latency_p95_ms": 738.2500999999593,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "graph_rag": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 788.0289000000857,
+              "latency_p95_ms": 1290.3129999999692,
+              "graph_hit_rate": 0.375,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "adaptive_graph": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.71925000003739,
+              "latency_p95_ms": 52.58659999981319,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            }
+          },
+          "graph_counts": {
+            "documents": 42,
+            "chunks": 447,
+            "mentions": 3668,
+            "assertions": 70,
+            "rejected": 0
+          },
+          "graph_concepts": 1223,
+          "graph_predicates": {
+            "HAS_SYMPTOM": 51,
+            "TREATS": 15,
+            "ASSOCIATED_WITH": 4
+          },
+          "regression_counts": {
+            "tests": 434,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "graph_rag_default_enabled": false,
+          "clinical_approvals": 0,
+          "generation_calls": 0,
+          "dermatology_training": "SUSPENDED_BY_USER",
+          "seven_type_en_vi_acceptance": "BLOCKED",
+          "five_predicate_clinical_acceptance": "BLOCKED",
+          "new_holdout_consumed_do_not_tune": true,
+          "vi_dataset_blocker": "ViMedNER repository does not provide an explicit dataset reuse licence; article licence alone was not treated as dataset permission"
+        }
+      },
+      "blockers": [
+        "New weak source-finding comparison cannot demonstrate clinical multi-hop promotion acceptance",
+        "Independent medical EN/VI relation/reasoning labels and genuine approvals required; generation requires an authorized provider and approved corpus."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "No retrieval efficacy gain over Dense demonstrated"
+        ],
+        "expert": [
+          "Independent clinical retrieval qrels"
+        ]
+      }
+    },
+    {
+      "id": "KG-013",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "AI Agent",
+      "title": "Knowledge Graph Tool and LangGraph routing integration",
+      "module": "agents/tools/knowledge_graph_tool.py; registry/calling/policy/router/bootstrap",
+      "depends_on": [
+        "KG-012"
+      ],
+      "reuse": [
+        "ToolRegistry",
+        "ValidatedToolCalling",
+        "LangGraph state/planning",
+        "ConceptConversationMemory",
+        "HITL"
+      ],
+      "external_dependencies": [],
+      "acceptance_criteria": [
+        "Server-bound tenant/principal and kg:read authorization",
+        "Tool supports clarify/insufficient/conflicting/dependency outcomes",
+        "Bounded hops/retries/timeouts/tool calls and document scope cannot broaden",
+        "No autonomous graph writes, source approvals or clinical recommendations"
+      ],
+      "validation": [
+        "Intent/tool accuracy and task success on independent cases",
+        "Multi-turn scope, memory erasure, loop and safety regressions"
+      ],
+      "deliverables": [
+        "Read-only KG lookup tool",
+        "Real Agent integration evidence"
+      ],
+      "updated_at": "2026-12-06T06:26:32.709105+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\outcomes\\d84f244a966542e89ee0069f7278de77\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\agent\\9cfdb75a112b404b8ff17428a741c5d5\\result.json"
+      ],
+      "implementation_details": {
+        "scope": "Actual read-only Neo4j/PG draft lookup and real unavailable connection; conflict semantics tested separately with protocol fixtures",
+        "source_snapshot": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20",
+        "valid_lookup_trace": {
+          "seed_count": 1,
+          "rejected_evidence": 0,
+          "conflicting_evidence": 0,
+          "clinical_support": "NOT_ASSESSED",
+          "decision": "candidates_found"
+        },
+        "foreign_tenant_trace": {
+          "seed_count": 0,
+          "rejected_evidence": 0,
+          "conflicting_evidence": 0,
+          "clinical_support": "NOT_ASSESSED",
+          "decision": "refuse",
+          "reason": "scope_or_safety"
+        },
+        "unavailable_trace": {
+          "seed_count": 1,
+          "rejected_evidence": 0,
+          "conflicting_evidence": 0,
+          "clinical_support": "NOT_ASSESSED",
+          "decision": "dependency_error",
+          "error_type": "ServiceUnavailable"
+        },
+        "clinical_approvals": 0,
+        "generation_calls": 0,
+        "source_modified": false
+      },
+      "blockers": [
+        "Typed dependency/timeout/conflict routing implemented and protocol checked; genuine approved serving/clinical multi-turn acceptance remains unavailable."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Natural medical routing and multi-turn task accuracy not fully evaluated"
+        ],
+        "expert": [
+          "Approved clinical evaluation cases"
+        ]
+      }
+    },
+    {
+      "id": "KG-014",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Grounding and safety",
+      "title": "Graph provenance, conflicting evidence and citation validation",
+      "module": "knowledge_graph/domain/validation.py; canonical citation/evidence adapters",
+      "depends_on": [
+        "KG-007",
+        "KG-010",
+        "KG-012"
+      ],
+      "reuse": [
+        "CitationEvidenceValidator",
+        "MedicalSafetyGate",
+        "revalidate_evidence",
+        "OutboundLlmPolicy"
+      ],
+      "external_dependencies": [
+        "Clinical adjudication for conflicting evidence",
+        "Approved providers/purposes if generation or judges are run"
+      ],
+      "acceptance_criteria": [
+        "Each graph-derived answer claim cites real current source spans for every required assertion",
+        "Negated/historical/context-specific assertions cannot be rendered as unconditional positive facts",
+        "Conflicts not resolved by graph degree, confidence or path existence",
+        "Provider/approval/version gates run before and after generation; no unauthorized judge calls"
+      ],
+      "validation": [
+        "Citation substitution, revocation race, injection, unsupported multi-hop and conflicting evidence tests"
+      ],
+      "deliverables": [
+        "Graph grounding validation",
+        "Independent review packet; unmeasured NLG metrics remain null"
+      ],
+      "updated_at": "2026-12-06T04:11:50.057761+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\agent\\9cfdb75a112b404b8ff17428a741c5d5\\result.json"
+      ],
+      "implementation_details": {
+        "transport": "Actual LangGraph with real Neo4j and PostgreSQL; internal test identity, not external user authentication",
+        "cases": [
+          {
+            "query": "knowledge graph asthma",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          },
+          {
+            "query": "graph lookup hypertension",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          },
+          {
+            "query": "đồ thị tri thức về bệnh lao",
+            "selected_tools": [
+              "knowledge_graph_lookup"
+            ],
+            "status": "refused",
+            "citations": 0
+          }
+        ],
+        "explicit_graph_tool_selection_accuracy": 1.0,
+        "evaluation_scope": "Three explicit routing regressions; not clinical intent validation",
+        "missing_scope_denied": true,
+        "arbitrary_cypher_argument_denied": true,
+        "draft_graph_leaked_to_agent": false,
+        "canonical_graph_rag_refused_unapproved_sources": true,
+        "actual_clinical_approvals": 0,
+        "generation_calls": 0,
+        "graph_default_enabled": false
+      },
+      "blockers": [
+        "Canonical/Agent integration and negative serving tests implemented; positive clinical acceptance needs approved assertions, verified terminology and independent clinical cases"
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Whole-path citation integrity does not prove generated medical entailment"
+        ],
+        "expert": [
+          "Clinical conflict/claim adjudication"
+        ],
+        "provider": [
+          "Authorized generation with approved corpus required"
+        ]
+      }
+    },
+    {
+      "id": "KG-015",
+      "status": "BLOCKED",
+      "priority": "P1",
+      "area": "Experiments",
+      "title": "Traditional RAG, hybrid controls and GraphRAG comparison",
+      "module": "scripts/benchmark_graph_rag.py; knowledge_graph/evaluation/",
+      "depends_on": [
+        "KG-003",
+        "KG-012",
+        "KG-013",
+        "KG-014"
+      ],
+      "reuse": [
+        "120-query baseline",
+        "Frozen selection and stage latency/cost counters"
+      ],
+      "external_dependencies": [
+        "Reviewed graph multi-hop benchmark",
+        "Approved generator/reference labels for NLG metrics"
+      ],
+      "acceptance_criteria": [
+        "Same corpus/query/snapshot and matched reranker/generator budgets across modes",
+        "Report Recall@K, MRR, nDCG, path/evidence coverage, EN/VI and single/multi-hop strata",
+        "Measure latency, build/query resource cost and confidence intervals",
+        "Proposed promotion: multi-hop Recall@5 gain >= 0.03, single-hop MRR loss <= 0.01, no safety degradation; no tuning after holdout",
+        "Faithfulness/correctness/citation metrics only from actual authorized outputs and reviewed labels; otherwise BLOCKED"
+      ],
+      "validation": [
+        "Reproducible frozen development/holdout experiment",
+        "Paired bootstrap and graph-off/one-hop/two-hop ablations"
+      ],
+      "deliverables": [
+        "Measured comparison",
+        "Feature promotion or keep-off decision backed by evidence"
+      ],
+      "updated_at": "2026-12-06T04:12:03.044735+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\execution_v2\\659cc9bebf394106b09985768c85b543\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\selected.json",
+        "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+        "artifacts\\benchmarks\\fresh\\biored\\holdout-consumption.json",
+        "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\benchmark.json",
+        "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\selected.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\1d74816dd82441d4aa4a01cd6b0eb595\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+      ],
+      "implementation_details": {
+        "fresh_source_finding": {
+          "dense": {
+            "mrr": 0.6236855158730159,
+            "recall_at_k": 0.8125,
+            "ndcg_at_k": 0.6543981871436761,
+            "latency_p50_ms": 31.16554999996879,
+            "latency_p95_ms": 44.67550000003939,
+            "graph_hit_rate": 0,
+            "reranker_pairs": 0,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "bm25": {
+            "mrr": 0.3541666666666667,
+            "recall_at_k": 0.4375,
+            "ndcg_at_k": 0.3663345697591741,
+            "latency_p50_ms": 8.071649999919828,
+            "latency_p95_ms": 13.711999999941327,
+            "graph_hit_rate": 0,
+            "reranker_pairs": 0,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "hybrid": {
+            "mrr": 0.5567584325396825,
+            "recall_at_k": 0.6875,
+            "ndcg_at_k": 0.5694426479171398,
+            "latency_p50_ms": 38.03295000000162,
+            "latency_p95_ms": 48.560100000031525,
+            "graph_hit_rate": 0,
+            "reranker_pairs": 0,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "hybrid_rerank": {
+            "mrr": 0.7838541666666666,
+            "recall_at_k": 0.9375,
+            "ndcg_at_k": 0.8192579712344418,
+            "latency_p50_ms": 646.5266499999416,
+            "latency_p95_ms": 738.2500999999593,
+            "graph_hit_rate": 0,
+            "reranker_pairs": 960,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "graph_rag": {
+            "mrr": 0.7838541666666666,
+            "recall_at_k": 0.9375,
+            "ndcg_at_k": 0.8192579712344418,
+            "latency_p50_ms": 788.0289000000857,
+            "latency_p95_ms": 1290.3129999999692,
+            "graph_hit_rate": 0.375,
+            "reranker_pairs": 960,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "adaptive_graph": {
+            "mrr": 0.6236855158730159,
+            "recall_at_k": 0.8125,
+            "ndcg_at_k": 0.6543981871436761,
+            "latency_p50_ms": 31.71925000003739,
+            "latency_p95_ms": 52.58659999981319,
+            "graph_hit_rate": 0,
+            "reranker_pairs": 0,
+            "paid_api_calls": 0,
+            "monetary_cost": null
+          }
+        },
+        "measured_development_v2": {
+          "executed_at": "2026-12-06T04:12:02.560106+00:00",
+          "medical_holdout": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\result.json",
+          "medical_uncertainty": "artifacts\\evidence\\knowledge_graph\\fresh_holdout\\c1cec960cdd44537aa03f7bb03661431\\uncertainty.json",
+          "cross_store_synchronization": "artifacts\\evidence\\knowledge_graph\\synchronization\\0af8175881c14d2f944e56f876a346e8\\result.json",
+          "fresh_retrieval": "artifacts\\evidence\\knowledge_graph\\fresh_retrieval\\1892230692f343a5ade9ee3e78fc9933\\result.json",
+          "graph": "artifacts\\evidence\\knowledge_graph\\runs\\07d21923e63545a4bf6f662453445e20\\result.json",
+          "regression": "artifacts\\evidence\\regression\\fae41f78369e47799466d6075519db6b\\result.json",
+          "ner": {
+            "gliner_disease_symptom_family": {
+              "tp": 520,
+              "predicted": 875,
+              "gold": 917,
+              "precision": 0.5942857142857143,
+              "recall": 0.5670665212649946,
+              "f1": 0.5803571428571429,
+              "seconds": 48.88854599999945
+            },
+            "biomedical_family": {
+              "tp": 790,
+              "predicted": 1007,
+              "gold": 917,
+              "precision": 0.7845084409136047,
+              "recall": 0.861504907306434,
+              "f1": 0.8212058212058212,
+              "seconds": 3.53059450000012
+            }
+          },
+          "linking": {
+            "oracle_mentions": 917,
+            "supported_mesh_mentions": 857,
+            "unsupported_is_not_proven_clinical_nil": true,
+            "candidate_recall_at_64": 0.8168028004667445,
+            "semantic": {
+              "supported_accuracy": 0.5624270711785297,
+              "accepted": 503,
+              "accepted_precision": 0.9582504970178927,
+              "coverage": 0.5485278080697928,
+              "seconds": 52.94608709999818
+            },
+            "baseline": {
+              "supported_accuracy": 0.43990665110851807,
+              "accepted": 392,
+              "accepted_precision": 0.9617346938775511,
+              "coverage": 0.42748091603053434,
+              "seconds": 7.612013800001364
+            }
+          },
+          "native_association": {
+            "native_association": {
+              "tp": 9,
+              "fp": 115,
+              "fn": 15,
+              "precision": 0.07258064516129033,
+              "recall": 0.375,
+              "f1": 0.12162162162162163
+            },
+            "literal_baseline": {
+              "tp": 2,
+              "fp": 87,
+              "fn": 22,
+              "precision": 0.02247191011235955,
+              "recall": 0.08333333333333333,
+              "f1": 0.035398230088495575
+            },
+            "pairs": 687,
+            "oracle_entities": true,
+            "canonical_five_predicates_validated": false
+          },
+          "retrieval_metrics": {
+            "dense": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.16554999996879,
+              "latency_p95_ms": 44.67550000003939,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "bm25": {
+              "mrr": 0.3541666666666667,
+              "recall_at_k": 0.4375,
+              "ndcg_at_k": 0.3663345697591741,
+              "latency_p50_ms": 8.071649999919828,
+              "latency_p95_ms": 13.711999999941327,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid": {
+              "mrr": 0.5567584325396825,
+              "recall_at_k": 0.6875,
+              "ndcg_at_k": 0.5694426479171398,
+              "latency_p50_ms": 38.03295000000162,
+              "latency_p95_ms": 48.560100000031525,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "hybrid_rerank": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 646.5266499999416,
+              "latency_p95_ms": 738.2500999999593,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "graph_rag": {
+              "mrr": 0.7838541666666666,
+              "recall_at_k": 0.9375,
+              "ndcg_at_k": 0.8192579712344418,
+              "latency_p50_ms": 788.0289000000857,
+              "latency_p95_ms": 1290.3129999999692,
+              "graph_hit_rate": 0.375,
+              "reranker_pairs": 960,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            },
+            "adaptive_graph": {
+              "mrr": 0.6236855158730159,
+              "recall_at_k": 0.8125,
+              "ndcg_at_k": 0.6543981871436761,
+              "latency_p50_ms": 31.71925000003739,
+              "latency_p95_ms": 52.58659999981319,
+              "graph_hit_rate": 0,
+              "reranker_pairs": 0,
+              "paid_api_calls": 0,
+              "monetary_cost": null
+            }
+          },
+          "graph_counts": {
+            "documents": 42,
+            "chunks": 447,
+            "mentions": 3668,
+            "assertions": 70,
+            "rejected": 0
+          },
+          "graph_concepts": 1223,
+          "graph_predicates": {
+            "HAS_SYMPTOM": 51,
+            "TREATS": 15,
+            "ASSOCIATED_WITH": 4
+          },
+          "regression_counts": {
+            "tests": 434,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "graph_rag_default_enabled": false,
+          "clinical_approvals": 0,
+          "generation_calls": 0,
+          "dermatology_training": "SUSPENDED_BY_USER",
+          "seven_type_en_vi_acceptance": "BLOCKED",
+          "five_predicate_clinical_acceptance": "BLOCKED",
+          "new_holdout_consumed_do_not_tune": true,
+          "vi_dataset_blocker": "ViMedNER repository does not provide an explicit dataset reuse licence; article licence alone was not treated as dataset permission"
+        }
+      },
+      "blockers": [
+        "Model gates and independent clinical multi-hop/answer evaluation unmet",
+        "Independent medical EN/VI relation/reasoning labels and genuine approvals required; generation requires an authorized provider and approved corpus."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Model/retrieval quality gates and clinical multi-hop efficacy unmet"
+        ],
+        "expert": [
+          "Clinical relation/reasoning/answer labels"
+        ],
+        "provider": [
+          "Authorized generation evaluation required"
+        ]
+      }
+    },
+    {
+      "id": "KG-016",
+      "status": "BLOCKED",
+      "priority": "P0",
+      "area": "Release gates",
+      "title": "Graph integrity, integration, security and regression acceptance",
+      "module": "tests/knowledge_graph/; tests/integration/; run_project_validation; observability",
+      "depends_on": [
+        "KG-009",
+        "KG-010",
+        "KG-011",
+        "KG-013",
+        "KG-014",
+        "KG-015"
+      ],
+      "reuse": [
+        "Existing integration harness",
+        "388 regression tests",
+        "Safety Gate 20/20",
+        "Ruff and evidence manifests"
+      ],
+      "external_dependencies": [
+        "Real graph integration resources",
+        "Independent clinical acceptance; no self-approval"
+      ],
+      "acceptance_criteria": [
+        "Preserve all 388 tests, Safety 20/20 and lint PASS",
+        "Zero accepted cross-tenant, orphan, unreviewed or revoked evidence in negative tests",
+        "Real lifecycle/retry/timeout/rebuild/tenant evidence retained; no mocks claimed as live integration",
+        "Feature default off unless predefined efficacy, safety, licence and operating-budget gates pass",
+        "Dermatology training remains suspended and ABSTAINED unchanged"
+      ],
+      "validation": [
+        "Full regression and real isolated graph integration suite",
+        "Integrity scan and operator review of release evidence"
+      ],
+      "deliverables": [
+        "Acceptance evidence bundle",
+        "Explicit release/blocker record"
+      ],
+      "updated_at": "2026-12-05T16:31:01.152168+00:00",
+      "evidence": [
+        "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\integration\\fa188bf2615a4b5781f62e148dd05831\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\agent\\757999aa10a54017acd17ef2b1347874\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\review\\19f97079cc7741ebb945de8bea061632\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\result.json",
+        "artifacts\\evidence\\regression\\586eddc083834215ab85524c7982d08b\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\corpus-manifest.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json",
+        "artifacts\\evidence\\knowledge_graph\\model_assets.json",
+        "artifacts\\evidence\\knowledge_graph\\ncbi_disease\\evaluations\\fb87bc36718447aa988815a2499e5bc5\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\synchronization\\565415b7e27840cdadbee18ec54ccc08\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\draft-terminology-registry.json",
+        "artifacts\\ontology\\mesh2026\\result.json",
+        "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\execution_fingerprints.json"
+      ],
+      "implementation_details": {
+        "execution_scope": "Actual isolated draft engineering; not a clinical release",
+        "graph_counts": {
+          "documents": 38,
+          "chunks": 416,
+          "mentions": 3147,
+          "assertions": 81,
+          "rejected": 0,
+          "concepts": 1048
+        },
+        "regression": {
+          "exit_codes": {
+            "pytest": 0,
+            "safety": 0,
+            "ruff": 0
+          },
+          "counts": {
+            "tests": 422,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          "baseline_total": 411,
+          "previously_deferred_integration": 10,
+          "acceptance": "PASS"
+        },
+        "clinical_approvals": 0,
+        "verified_ontology_mappings": 0,
+        "graph_default_enabled": false,
+        "dense_baseline_retained": true,
+        "research_metrics": {
+          "dense": {
+            "recall_at_1": 0.8125,
+            "recall_at_3": 0.9609375,
+            "recall_at_k": 0.96875,
+            "mrr": 0.9215029761904762,
+            "ndcg_at_k": 0.927676650960808,
+            "latency_p50_ms": 20.881700002064463,
+            "latency_p95_ms": 42.69719999865629,
+            "reranker_pairs": 0,
+            "external_paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "hybrid_rerank": {
+            "recall_at_1": 0.7890625,
+            "recall_at_3": 0.8828125,
+            "recall_at_k": 0.9609375,
+            "mrr": 0.89296875,
+            "ndcg_at_k": 0.8970486456322729,
+            "latency_p50_ms": 569.1380499993102,
+            "latency_p95_ms": 689.0820999979042,
+            "reranker_pairs": 1920,
+            "external_paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "graph_rag": {
+            "recall_at_1": 0.7890625,
+            "recall_at_3": 0.8828125,
+            "recall_at_k": 0.9609375,
+            "mrr": 0.89296875,
+            "ndcg_at_k": 0.8970486456322729,
+            "latency_p50_ms": 743.3861999998044,
+            "latency_p95_ms": 1027.2519999998622,
+            "reranker_pairs": 1920,
+            "external_paid_api_calls": 0,
+            "monetary_cost": null
+          },
+          "agentic_graph_rag": {
+            "recall_at_1": 0.7890625,
+            "recall_at_3": 0.8828125,
+            "recall_at_k": 0.9609375,
+            "mrr": 0.89296875,
+            "ndcg_at_k": 0.8970486456322729,
+            "latency_p50_ms": 762.0636000028753,
+            "latency_p95_ms": 1177.13470000308,
+            "reranker_pairs": 1920,
+            "external_paid_api_calls": 0,
+            "monetary_cost": null
+          }
+        },
+        "graph_coverage_diagnostic": {
+          "development_queries_per_weight": 56,
+          "development_queries_with_graph_candidates": {
+            "0.25": 31,
+            "0.5": 39,
+            "1.0": 42
+          },
+          "holdout_graph_evidence": {
+            "queries_with_graph_candidates": 38,
+            "graph_chunks_in_context": 20,
+            "returned_support_path_lengths": {
+              "1": 59,
+              "2": 120
+            },
+            "clinical_path_recall": null,
+            "reason": "No independently reviewed clinical path qrels. Multiple source finding is not medical multi-hop reasoning."
+          },
+          "interpretation": "Observed draft candidate/context contributions are reported separately from medical entailment and efficacy. Dense remains the baseline."
+        },
+        "published_english_disease_evaluation": {
+          "development": {
+            "documents": 100,
+            "gold_mentions": 787,
+            "predicted_disease_mentions": 694,
+            "strict_entity_precision": 0.638328530259366,
+            "strict_entity_recall": 0.5628970775095299,
+            "strict_entity_f1": 0.5982444294395679,
+            "oracle_span_mesh_link_accuracy": 0.4362818590704648,
+            "supported_mesh_mentions": 667,
+            "predicted_links": 306,
+            "nil_precision": 0.22661122661122662,
+            "nil_recall": 0.9083333333333333,
+            "nil_definition": "Gold has no supported MeSH 2026 ID (includes OMIM/obsolete IDs); not clinical uncertainty",
+            "elapsed_seconds": 30.632307599997148,
+            "document_bootstrap_95_ci": {
+              "entity_f1": [
+                0.5619498984427894,
+                0.635798203178991
+              ],
+              "link_accuracy": [
+                0.37941176470588234,
+                0.4943089430894309
+              ],
+              "draws": 2000,
+              "seed": 0
+            }
+          },
+          "holdout": {
+            "documents": 100,
+            "gold_mentions": 960,
+            "predicted_disease_mentions": 812,
+            "strict_entity_precision": 0.624384236453202,
+            "strict_entity_recall": 0.528125,
+            "strict_entity_f1": 0.572234762979684,
+            "oracle_span_mesh_link_accuracy": 0.38107416879795397,
+            "supported_mesh_mentions": 782,
+            "predicted_links": 327,
+            "nil_precision": 0.24644549763033174,
+            "nil_recall": 0.8764044943820225,
+            "nil_definition": "Gold has no supported MeSH 2026 ID (includes OMIM/obsolete IDs); not clinical uncertainty",
+            "elapsed_seconds": 18.803831700002775,
+            "document_bootstrap_95_ci": {
+              "entity_f1": [
+                0.5311438278595696,
+                0.6137223122636413
+              ],
+              "link_accuracy": [
+                0.328998699609883,
+                0.4349593495934959
+              ],
+              "draws": 2000,
+              "seed": 0
+            }
+          }
+        },
+        "draft_storage_path_benchmark": {
+          "development": {
+            "queries": 62,
+            "kinds": {
+              "single_hop_lookup": 38,
+              "two_hop_storage_path": 24
+            },
+            "graph_hit_rate": 1,
+            "mrr": 0.5455921766405637,
+            "recall_at_5": 0.7016129032258065,
+            "expected_path_coverage": 1,
+            "valid_returned_path_fraction": 1.0,
+            "mean_latency_ms": 345.1341870964942
+          },
+          "holdout": {
+            "queries": 40,
+            "kinds": {
+              "single_hop_lookup": 23,
+              "two_hop_storage_path": 17
+            },
+            "graph_hit_rate": 0.875,
+            "mrr": 0.625922619047619,
+            "recall_at_5": 0.65,
+            "expected_path_coverage": 0.875,
+            "valid_returned_path_fraction": 1.0,
+            "mean_latency_ms": 274.68917749974935
+          }
+        },
+        "paired_source_extraction": {
+          "same_cached_model_mentions": 2509,
+          "same_source_chunks_with_mentions": 262,
+          "same_corpus": "31-document frozen run",
+          "candidate_yield": {
+            "legacy": 10,
+            "context_lists": 75
+          },
+          "new_diagnostics": {
+            "mention_pairs": 4405,
+            "no_explicit_relation_cue": 3746,
+            "overlap_or_distance": 412,
+            "draft_candidates": 91,
+            "typed_relation_rejected": 156
+          },
+          "clinical_precision_or_f1": null,
+          "reason": "Identical real source spans and predictions; candidate yield is not relation accuracy"
+        },
+        "terminology": {
+          "terms": 31110,
+          "vietnamese_aliases": 4018,
+          "namespace": "MESH",
+          "release": "2026",
+          "content_sha256": "9f900ee6a0af73aa34431efff3aab59749fac4edf7278408824c2324a2449ca7",
+          "clinical_reviewed": false
+        },
+        "reference_hashes": {
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\result.json": "3420f70224725c572bbf5cb540d30e24968fe0ddbc23ea961a7835b2a580e4b3",
+          "artifacts\\evidence\\knowledge_graph\\integration\\fa188bf2615a4b5781f62e148dd05831\\result.json": "16281221cc50b42b8b2313c1ed177427674ef0204628b396b00b9d8aaf7bc2a7",
+          "artifacts\\evidence\\knowledge_graph\\agent\\757999aa10a54017acd17ef2b1347874\\result.json": "f04b1eb50a99afe8c86e9a4f1630d29c9fb673d8c70f0bc829be05f6acf8c638",
+          "artifacts\\evidence\\knowledge_graph\\review\\19f97079cc7741ebb945de8bea061632\\result.json": "34b8d9ef8a8943490f790fd7c72dd96f59a3c159449b06df8aa9d0fbd41e7f0b",
+          "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\result.json": "fc78ed35a29378d002414e2ea460fea9ada451f57399ffdbb6acce180c891e0c",
+          "artifacts\\evidence\\regression\\586eddc083834215ab85524c7982d08b\\result.json": "6cc1296a13f663dd6be0511020ab878ac576cf7103c977301da5e56239242c81",
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\snapshot.json": "f4eff3e51408f7b556fd0493a11d601c547c377958b417cbf2c71e11669d0f4b",
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\corpus-manifest.json": "59b7786480f10978e9c892608aceed697825cf358e20406a0479186d205c259f",
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\assertions.json": "608538f2592fa6fa371aa19ac95c7e41db7c2f1323d6db50a415a7394cd05dfa",
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\concepts.json": "3fd57ab273ebee9191d0037910d04e7d3c4515d0c5b70c68008a9e29d874d08a",
+          "artifacts\\evidence\\knowledge_graph\\model_assets.json": "3a684e057660efa4b8af6b4f71419a73ee3696a14ded42e7d1f79f857c3bb30f",
+          "artifacts\\evidence\\knowledge_graph\\ncbi_disease\\evaluations\\fb87bc36718447aa988815a2499e5bc5\\result.json": "008b2547d52089752b7c24f576a01b593fcce514c405862e507fbc6055b563bc",
+          "artifacts\\evidence\\knowledge_graph\\structural\\5667fa9a9592460e9482fc8849ab55fd\\result.json": "6640e53daaadad4004cccc26e23a8453276bbff8fced7582c749e86c839d2cf8",
+          "artifacts\\evidence\\knowledge_graph\\synchronization\\565415b7e27840cdadbee18ec54ccc08\\result.json": "7d47476f120fb94a757e1e2c09450fb8158b3b20cde9f13f1e0b916f9465e316",
+          "artifacts\\evidence\\knowledge_graph\\runs\\b3defe376c2b4c18b56d0cc6a9d0ee82\\draft-terminology-registry.json": "eb242ae1c273dae34bd335a4e20bd225a74ad3ef6db093049337a74a0de3e406",
+          "artifacts\\ontology\\mesh2026\\result.json": "50cec42c19a48cd8480fd460cba80b5b8d6bf6f78ad422f31b004edba8729596",
+          "artifacts\\evidence\\knowledge_graph\\benchmarks\\c612d6636de64007ab167fd85d9df395\\execution_fingerprints.json": "4366a8bfd71b18bafdaa910da1c561c792dd3cce1ceed4f0ca07de2a8745a72c"
+        },
+        "clinical_metrics": {
+          "ner_f1": null,
+          "relation_precision": null,
+          "link_accuracy": null,
+          "faithfulness": null,
+          "citation_accuracy": null,
+          "answer_correctness": null
+        },
+        "generation_calls": 0,
+        "blocker_classification": {
+          "KG-002": {
+            "technical": [],
+            "expert": [
+              "Review bilingual aliases and coarse semantic types"
+            ]
+          },
+          "KG-003": {
+            "technical": [],
+            "expert": [
+              "Seven-type Vietnamese, relation and clinical multi-hop/QA gold missing"
+            ]
+          },
+          "KG-004": {
+            "technical": [
+              "Measured English Disease F1 below gate; domain NER quality work remains"
+            ],
+            "expert": [
+              "Independent seven-type EN/VI labels"
+            ]
+          },
+          "KG-005": {
+            "technical": [
+              "Measured linking accuracy below gate; candidate recall/NIL quality work remains"
+            ],
+            "expert": [
+              "Alias/type/ambiguity adjudication"
+            ]
+          },
+          "KG-006": {
+            "technical": [
+              "Section/cross-chunk coreference and source-pattern coverage limited"
+            ],
+            "expert": [
+              "Clinical relation/contraindication precision and F1 gold"
+            ]
+          },
+          "KG-007": {
+            "technical": [],
+            "expert": [
+              "Genuine reviewer/source/assertion approvals and positive review acceptance"
+            ]
+          },
+          "KG-009": {
+            "technical": [],
+            "expert": [
+              "Verified terminology mappings and independent source/assertion approval before activation"
+            ]
+          },
+          "KG-010": {
+            "technical": [
+              "Scheduling/concurrent-worker/long-lived reconciliation acceptance not validated"
+            ],
+            "expert": [
+              "Approved version/revoke and independent clinical support cases"
+            ]
+          },
+          "KG-011": {
+            "technical": [
+              "Lookup/ambiguity coverage requires further development; safety refusals must remain intact"
+            ],
+            "expert": [
+              "Approved serving graph acceptance"
+            ]
+          },
+          "KG-012": {
+            "technical": [
+              "No retrieval efficacy gain over Dense demonstrated"
+            ],
+            "expert": [
+              "Independent clinical retrieval qrels"
+            ]
+          },
+          "KG-013": {
+            "technical": [
+              "Natural medical routing and multi-turn task accuracy not fully evaluated"
+            ],
+            "expert": [
+              "Approved clinical evaluation cases"
+            ]
+          },
+          "KG-014": {
+            "technical": [
+              "Whole-path citation integrity does not prove generated medical entailment"
+            ],
+            "expert": [
+              "Clinical conflict/claim adjudication"
+            ],
+            "provider": [
+              "Authorized generation with approved corpus required"
+            ]
+          },
+          "KG-015": {
+            "technical": [
+              "Model/retrieval quality gates and clinical multi-hop efficacy unmet"
+            ],
+            "expert": [
+              "Clinical relation/reasoning/answer labels"
+            ],
+            "provider": [
+              "Authorized generation evaluation required"
+            ]
+          },
+          "KG-016": {
+            "technical": [
+              "Upstream quality/operating acceptance incomplete"
+            ],
+            "expert": [
+              "Positive clinical release acceptance incomplete"
+            ]
+          }
+        },
+        "dermatology_training": "SUSPENDED_BY_USER",
+        "abstained_preserved": true
+      },
+      "blockers": [
+        "Engineering regression, actual backend negative controls and feature-default-off checks pass. Required KG-009/KG-010/KG-011/KG-013/KG-014/KG-015 full acceptance, including positive approved serving and clinical evaluation, is incomplete."
+      ],
+      "blocker_classification": {
+        "technical": [
+          "Upstream quality/operating acceptance incomplete"
+        ],
+        "expert": [
+          "Positive clinical release acceptance incomplete"
+        ]
+      }
+    }
+  ],
+  "execution_summary": {
+    "COMPLETED": 2,
+    "BLOCKED": 14
+  },
+  "execution_evidence": "artifacts\\evidence\\knowledge_graph\\execution\\c20c08241986450d9ebbf8545467ed32\\result.json"
+}

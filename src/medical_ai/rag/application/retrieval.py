@@ -55,7 +55,7 @@ def reciprocal_rank_fusion(
                 continue
             score = weight / (k + rank)
             if existing is None:
-                existing = item
+                existing = replace(item, fusion_score=0.0)
             sources = tuple(sorted(set(existing.retrieval_sources) | {source}))
             if source == "dense":
                 merged[item.chunk_id] = replace(existing, retrieval_sources=sources, dense_score=item.dense_score,
@@ -85,26 +85,36 @@ class RelevanceGate:
 
 
 class ContextBuilder:
-    def __init__(self, *, max_chunks: int = 8, token_budget: int = 6000, deduplicate: bool = True) -> None:
+    def __init__(self, *, max_chunks: int = 8, token_budget: int = 6000, deduplicate: bool = True,
+                 max_chunks_per_document: int | None = None, token_counter=None) -> None:
         if not 1 <= max_chunks <= 50 or not 1 <= token_budget <= 12000:
             raise ValueError("Context bounds are invalid")
         self._max_chunks, self._token_budget, self._deduplicate = max_chunks, token_budget, deduplicate
+        if max_chunks_per_document is not None and not 1 <= max_chunks_per_document <= 50:
+            raise ValueError("Document context quota invalid")
+        self._document_quota, self._token_counter = max_chunks_per_document, token_counter
 
     def build(self, candidates: list[RetrievalCandidate]) -> list[RetrievalCandidate]:
         selected: list[RetrievalCandidate] = []
         seen: set[str] = set()
         used_tokens = 0
+        document_counts = {}
         for candidate in candidates:
             words = candidate.content.lower().split()
             fingerprint = " ".join(words)
             if self._deduplicate and fingerprint in seen:
                 continue
-            estimated = max(1, len(words))
-            if selected and used_tokens + estimated > self._token_budget:
+            estimated = self._token_counter(candidate.content) if self._token_counter else max(1, len(words))
+            if not isinstance(estimated, int) or estimated < 1:
+                raise ValueError("Invalid context token count")
+            if used_tokens + estimated > self._token_budget:
+                continue
+            if self._document_quota and document_counts.get(candidate.document_id, 0) >= self._document_quota:
                 continue
             selected.append(replace(candidate, final_rank=len(selected) + 1))
             seen.add(fingerprint)
             used_tokens += estimated
+            document_counts[candidate.document_id] = document_counts.get(candidate.document_id, 0) + 1
             if len(selected) >= self._max_chunks:
                 break
         return selected

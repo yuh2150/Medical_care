@@ -26,11 +26,11 @@ class AgentState(BaseModel):
     thread_id: str = Field(default_factory=lambda: str(uuid4()))
     intents: list[Literal[
         "rag", "web_search", "ml_inference", "document", "fhir", "claim_verification",
-        "patient", "booking", "booking_status",
+        "patient", "booking", "booking_status", "knowledge_graph",
     ]] = Field(default_factory=list)
     intent: Literal[
         "rag", "web_search", "ml_inference", "document", "fhir", "claim_verification",
-        "patient", "booking", "booking_status", "multi",
+        "patient", "booking", "booking_status", "knowledge_graph", "multi",
     ] | None = None
     plan: list[PlanStep] = Field(default_factory=list)
     step_index: int = 0

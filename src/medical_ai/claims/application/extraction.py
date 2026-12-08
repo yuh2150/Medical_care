@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from hashlib import sha256
 
 from medical_ai.claims.domain.models import ClinicalClaim
+from medical_ai.rag.application.medical_query import medical_entities
 
 _MEDICAL_TERMS = frozenset({
     "cancer", "melanoma", "dermatology", "diabetes", "hypertension", "infection",
@@ -31,12 +33,14 @@ class DeterministicClaimExtractor:
             raise ValueError("claim text exceeds the bounded extraction limit")
         if not 1 <= max_claims <= 12:
             raise ValueError("max_claims must be between 1 and 12")
+        text = unicodedata.normalize("NFC", text)
         sentences = [_SPACE.sub(" ", item).strip() for item in _SPLIT.split(text) if item.strip()]
         claims: list[ClinicalClaim] = []
         for index, original in enumerate(sentences[:max_claims]):
             proposition = _CITATION.sub("", original).strip()
             lowered = proposition.casefold()
             entities = sorted(term for term in _MEDICAL_TERMS if re.search(rf"\b{re.escape(term)}\b", lowered))
+            entities = sorted(set(entities) | {entity.canonical for entity in medical_entities(proposition)})
             qualifiers: list[str] = []
             if re.search(r"\b(?:no|not|never|without|doesn't|isn't|không)\b", lowered):
                 qualifiers.append("negated")
@@ -47,7 +51,7 @@ class DeterministicClaimExtractor:
             extraction_status = "EXTRACTED"
             if not entities:
                 extraction_status = "OUT_OF_SCOPE"
-            elif re.search(r"\b(?:and|or)\b", lowered):
+            elif re.search(r"\b(?:and|or|và|hoặc)\b", lowered):
                 extraction_status = "REVIEW_REQUIRED"
             claim_id = sha256(f"{index}:{proposition}".encode()).hexdigest()[:24]
             claims.append(ClinicalClaim(

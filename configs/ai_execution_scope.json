@@ -1,0 +1,9 @@
+{
+  "current_focus": ["medical_knowledge_base", "advanced_medical_rag", "medical_ai_agent"],
+  "dermatology_training": "SUSPENDED_BY_USER",
+  "preserve_quality_gate": true,
+  "preserve_abstained": true,
+  "require_real_evidence": true,
+  "baseline_tests": 436,
+  "baseline_safety_gate": 20
+}

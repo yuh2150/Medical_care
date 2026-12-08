@@ -1,0 +1,11 @@
+{
+  "schema_version":1,
+  "serving_ontology_enabled":false,
+  "entries":[
+    {"namespace":"LOCAL","version":"draft-local-v1","rights_verified":false,"aliases_reviewed":false,"usage":"unreviewed research identity only; not a licensed ontology mapping","terms":{}},
+    {"namespace":"MESH","version":null,"sha256":null,"license_id":null,"rights_verified":false,"aliases_reviewed":false,"terms":{},"blocker":"Verified release/licence artifact and reviewed EN-VI mappings not supplied"},
+    {"namespace":"RXNORM","version":null,"sha256":null,"license_id":null,"rights_verified":false,"aliases_reviewed":false,"terms":{},"blocker":"Vocabulary terms and source-specific reuse rights not imported"},
+    {"namespace":"UMLS","version":null,"sha256":null,"license_id":null,"rights_verified":false,"aliases_reviewed":false,"terms":{},"blocker":"UTS licence and approved vocabulary scope not supplied"},
+    {"namespace":"SNOMEDCT","version":null,"sha256":null,"license_id":null,"rights_verified":false,"aliases_reviewed":false,"terms":{},"blocker":"Applicable territory/use licence and release rights not supplied"}
+  ]
+}

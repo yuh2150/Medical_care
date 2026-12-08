@@ -1,0 +1,27 @@
+{
+  "selection_source": "artifacts\\evidence\\retrieval_development\\09d37674728d41d1ab54314e66d19275\\selected.json",
+  "selected_only_on": "development",
+  "settings": {
+    "RAG_RETRIEVAL_MODE": "hybrid",
+    "RAG_BM25_ENABLED": true,
+    "RAG_MEDICAL_QUERY_ENABLED": true,
+    "RAG_SEMANTIC_CHUNKING_ENABLED": true,
+    "RAG_DENSE_TOP_K": 30,
+    "RAG_BM25_TOP_K": 30,
+    "RAG_FUSION_TOP_K": 30,
+    "RAG_RRF_K": 20,
+    "RAG_RERANKER_ENABLED": true,
+    "RAG_RERANKER_ORIGINAL_QUERY": true,
+    "RAG_RERANKER_INCLUDE_TITLE": true,
+    "RAG_RERANKER_WEIGHT": 0.5,
+    "RAG_BM25_TITLE_BOOST": 2.0,
+    "RAG_RERANK_TOP_K": 30,
+    "RAG_CONTEXT_DOCUMENT_QUOTA": 1,
+    "RAG_CONTEXT_TOKEN_BUDGET": 1000,
+    "RAG_FINAL_TOP_K": 10,
+    "RAG_AGENTIC_ENABLED": false
+  },
+  "context_budget_unit": "ContextBuilder whitespace-token estimate; not an LLM billing tokenizer",
+  "agentic_default_reason": "No holdout quality gain over tuned reranking; not promoted",
+  "approval_or_provider_policy_overrides": false
+}

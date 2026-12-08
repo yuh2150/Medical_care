@@ -1,0 +1,363 @@
+{
+  "version": "medical-core-ai-v1",
+  "implementation_status": "AI_ADAPTER_ONLY_CORE_DEPENDENCY_UNVERIFIED",
+  "base_url": "externally_configured_https_service_origin",
+  "endpoints": {
+    "GET /internal/ai/v1/capabilities": "CoreCapabilities",
+    "POST /internal/ai/v1/booking-confirmations": "CoreConfirmationReceipt"
+  },
+  "required_request_fields": [
+    "contract_version",
+    "tenant_id",
+    "subject_id",
+    "patient_id",
+    "proposal_id",
+    "expected_revision",
+    "slot_id",
+    "doctor_id",
+    "specialty_id",
+    "appointment_date",
+    "start_time",
+    "proposal_expires_at",
+    "confirmation",
+    "idempotency_key"
+  ],
+  "required_headers": [
+    "Authorization: exchanged service token",
+    "X-Tenant-ID",
+    "X-AI-Contract",
+    "Idempotency-Key"
+  ],
+  "token_claims": {
+    "purpose": "appointment_booking",
+    "scope": "appointments:confirm",
+    "max_lifetime_seconds": 300,
+    "required": [
+      "issuer",
+      "audience",
+      "tenant_id",
+      "subject_id",
+      "expires_at"
+    ]
+  },
+  "core_requirements": [
+    "Independently verify confirmation evidence",
+    "Re-authorize patient and tenant",
+    "Atomically reserve slot",
+    "Durable tenant-scoped idempotency binding key to request payload",
+    "Return identical receipt on retry; 409 on key/payload conflict",
+    "Never accept frontend JWT forwarding"
+  ],
+  "schemas": {
+    "CoreCapabilities": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "medical-core-ai-v1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "durable_idempotency": {
+          "title": "Durable Idempotency",
+          "type": "boolean"
+        },
+        "atomic_slot_reservation": {
+          "title": "Atomic Slot Reservation",
+          "type": "boolean"
+        },
+        "tenant_bound_service_tokens": {
+          "title": "Tenant Bound Service Tokens",
+          "type": "boolean"
+        },
+        "minimal_patient_projection": {
+          "title": "Minimal Patient Projection",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contract_version",
+        "durable_idempotency",
+        "atomic_slot_reservation",
+        "tenant_bound_service_tokens",
+        "minimal_patient_projection"
+      ],
+      "title": "CoreCapabilities",
+      "type": "object"
+    },
+    "ExplicitConfirmation": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_id": {
+          "maxLength": 128,
+          "minLength": 16,
+          "title": "Evidence Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_revision": {
+          "minimum": 1,
+          "title": "Proposal Revision",
+          "type": "integer"
+        },
+        "slot_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Slot Id",
+          "type": "string"
+        },
+        "confirmed_at": {
+          "format": "date-time",
+          "title": "Confirmed At",
+          "type": "string"
+        },
+        "expires_at": {
+          "format": "date-time",
+          "title": "Expires At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "evidence_id",
+        "subject_id",
+        "proposal_id",
+        "proposal_revision",
+        "slot_id",
+        "confirmed_at",
+        "expires_at"
+      ],
+      "title": "ExplicitConfirmation",
+      "type": "object"
+    },
+    "CoreConfirmationRequest": {
+      "$defs": {
+        "ExplicitConfirmation": {
+          "additionalProperties": false,
+          "properties": {
+            "evidence_id": {
+              "maxLength": 128,
+              "minLength": 16,
+              "title": "Evidence Id",
+              "type": "string"
+            },
+            "subject_id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Subject Id",
+              "type": "string"
+            },
+            "proposal_id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Proposal Id",
+              "type": "string"
+            },
+            "proposal_revision": {
+              "minimum": 1,
+              "title": "Proposal Revision",
+              "type": "integer"
+            },
+            "slot_id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Slot Id",
+              "type": "string"
+            },
+            "confirmed_at": {
+              "format": "date-time",
+              "title": "Confirmed At",
+              "type": "string"
+            },
+            "expires_at": {
+              "format": "date-time",
+              "title": "Expires At",
+              "type": "string"
+            }
+          },
+          "required": [
+            "evidence_id",
+            "subject_id",
+            "proposal_id",
+            "proposal_revision",
+            "slot_id",
+            "confirmed_at",
+            "expires_at"
+          ],
+          "title": "ExplicitConfirmation",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "medical-core-ai-v1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "tenant_id": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Tenant Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "patient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "expected_revision": {
+          "minimum": 1,
+          "title": "Expected Revision",
+          "type": "integer"
+        },
+        "slot_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Slot Id",
+          "type": "string"
+        },
+        "doctor_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Doctor Id",
+          "type": "string"
+        },
+        "specialty_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Specialty Id",
+          "type": "string"
+        },
+        "appointment_date": {
+          "format": "date",
+          "title": "Appointment Date",
+          "type": "string"
+        },
+        "start_time": {
+          "pattern": "^\\d{2}:\\d{2}$",
+          "title": "Start Time",
+          "type": "string"
+        },
+        "proposal_expires_at": {
+          "format": "date-time",
+          "title": "Proposal Expires At",
+          "type": "string"
+        },
+        "confirmation": {
+          "$ref": "#/$defs/ExplicitConfirmation"
+        },
+        "idempotency_key": {
+          "maxLength": 128,
+          "minLength": 16,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Idempotency Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract_version",
+        "tenant_id",
+        "subject_id",
+        "patient_id",
+        "proposal_id",
+        "expected_revision",
+        "slot_id",
+        "doctor_id",
+        "specialty_id",
+        "appointment_date",
+        "start_time",
+        "proposal_expires_at",
+        "confirmation",
+        "idempotency_key"
+      ],
+      "title": "CoreConfirmationRequest",
+      "type": "object"
+    },
+    "CoreConfirmationReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_version": {
+          "const": "medical-core-ai-v1",
+          "title": "Contract Version",
+          "type": "string"
+        },
+        "tenant_id": {
+          "title": "Tenant Id",
+          "type": "string"
+        },
+        "subject_id": {
+          "title": "Subject Id",
+          "type": "string"
+        },
+        "patient_id": {
+          "title": "Patient Id",
+          "type": "string"
+        },
+        "proposal_id": {
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "proposal_revision": {
+          "title": "Proposal Revision",
+          "type": "integer"
+        },
+        "slot_id": {
+          "title": "Slot Id",
+          "type": "string"
+        },
+        "idempotency_key": {
+          "title": "Idempotency Key",
+          "type": "string"
+        },
+        "appointment_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Appointment Id",
+          "type": "string"
+        },
+        "status": {
+          "const": "confirmed",
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract_version",
+        "tenant_id",
+        "subject_id",
+        "patient_id",
+        "proposal_id",
+        "proposal_revision",
+        "slot_id",
+        "idempotency_key",
+        "appointment_id",
+        "status"
+      ],
+      "title": "CoreConfirmationReceipt",
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,343 @@
+{
+  "assertion": {
+    "$defs": {
+      "Concept": {
+        "additionalProperties": false,
+        "properties": {
+          "concept_id": {
+            "title": "Concept Id",
+            "type": "string"
+          },
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "entity_type": {
+            "$ref": "#/$defs/EntityType"
+          },
+          "namespace": {
+            "default": "LOCAL",
+            "title": "Namespace",
+            "type": "string"
+          },
+          "ontology_version": {
+            "default": "draft-local-v1",
+            "title": "Ontology Version",
+            "type": "string"
+          },
+          "linking_status": {
+            "default": "NIL",
+            "title": "Linking Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "concept_id",
+          "tenant_id",
+          "label",
+          "entity_type"
+        ],
+        "title": "Concept",
+        "type": "object"
+      },
+      "EntityType": {
+        "enum": [
+          "Disease",
+          "Symptom",
+          "Drug",
+          "Treatment",
+          "RiskFactor",
+          "Anatomy",
+          "MedicalProcedure"
+        ],
+        "title": "EntityType",
+        "type": "string"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "document_version": {
+            "title": "Document Version",
+            "type": "string"
+          },
+          "approval_revision": {
+            "minimum": 0,
+            "title": "Approval Revision",
+            "type": "integer"
+          },
+          "chunk_id": {
+            "title": "Chunk Id",
+            "type": "string"
+          },
+          "chunk_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Chunk Sha256",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "end": {
+            "exclusiveMinimum": 0,
+            "title": "End",
+            "type": "integer"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "source_uri": {
+            "title": "Source Uri",
+            "type": "string"
+          },
+          "license_id": {
+            "minLength": 1,
+            "title": "License Id",
+            "type": "string"
+          },
+          "pipeline_version": {
+            "minLength": 1,
+            "title": "Pipeline Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "document_id",
+          "document_version",
+          "approval_revision",
+          "chunk_id",
+          "chunk_sha256",
+          "start",
+          "end",
+          "quote",
+          "source_uri",
+          "license_id",
+          "pipeline_version"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "Predicate": {
+        "enum": [
+          "HAS_SYMPTOM",
+          "TREATS",
+          "ASSOCIATED_WITH",
+          "CONTRAINDICATED_FOR",
+          "HAS_RISK_FACTOR"
+        ],
+        "title": "Predicate",
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "assertion_id": {
+        "title": "Assertion Id",
+        "type": "string"
+      },
+      "subject": {
+        "$ref": "#/$defs/Concept"
+      },
+      "predicate": {
+        "$ref": "#/$defs/Predicate"
+      },
+      "object": {
+        "$ref": "#/$defs/Concept"
+      },
+      "evidence": {
+        "$ref": "#/$defs/Evidence"
+      },
+      "polarity": {
+        "default": "ASSERTED",
+        "pattern": "^(ASSERTED|NEGATED|UNCERTAIN)$",
+        "title": "Polarity",
+        "type": "string"
+      },
+      "context": {
+        "default": "",
+        "title": "Context",
+        "type": "string"
+      },
+      "context_cues": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": "Context Cues",
+        "type": "object"
+      },
+      "extractor_revision": {
+        "title": "Extractor Revision",
+        "type": "string"
+      },
+      "review_status": {
+        "default": "draft",
+        "pattern": "^(draft|pending_review|approved|rejected|revoked)$",
+        "title": "Review Status",
+        "type": "string"
+      },
+      "review_revision": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Review Revision",
+        "type": "integer"
+      },
+      "creator_id": {
+        "default": "local-extractor",
+        "title": "Creator Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "assertion_id",
+      "subject",
+      "predicate",
+      "object",
+      "evidence",
+      "extractor_revision"
+    ],
+    "title": "Assertion",
+    "type": "object"
+  },
+  "snapshot": {
+    "$defs": {
+      "GraphScope": {
+        "additionalProperties": false,
+        "properties": {
+          "tenant_id": {
+            "minLength": 1,
+            "title": "Tenant Id",
+            "type": "string"
+          },
+          "snapshot_id": {
+            "minLength": 1,
+            "title": "Snapshot Id",
+            "type": "string"
+          },
+          "lane": {
+            "default": "serving",
+            "pattern": "^(serving|draft_research)$",
+            "title": "Lane",
+            "type": "string"
+          },
+          "max_hops": {
+            "default": 1,
+            "maximum": 2,
+            "minimum": 1,
+            "title": "Max Hops",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 30,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "document_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Document Ids"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "snapshot_id"
+        ],
+        "title": "GraphScope",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "scope": {
+        "$ref": "#/$defs/GraphScope"
+      },
+      "corpus_manifest_sha256": {
+        "pattern": "^[a-f0-9]{64}$",
+        "title": "Corpus Manifest Sha256",
+        "type": "string"
+      },
+      "schema_version": {
+        "default": "medical-graph-v1",
+        "title": "Schema Version",
+        "type": "string"
+      },
+      "extractor_revision": {
+        "minLength": 1,
+        "title": "Extractor Revision",
+        "type": "string"
+      },
+      "ontology_versions": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Ontology Versions",
+        "type": "object"
+      },
+      "ontology_content_sha256": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Ontology Content Sha256",
+        "type": "object"
+      },
+      "activation_revision": {
+        "default": 0,
+        "minimum": 0,
+        "title": "Activation Revision",
+        "type": "integer"
+      },
+      "status": {
+        "default": "building",
+        "pattern": "^(building|ready|active|retired)$",
+        "title": "Status",
+        "type": "string"
+      },
+      "clinical_approval_granted": {
+        "default": false,
+        "title": "Clinical Approval Granted",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "scope",
+      "corpus_manifest_sha256",
+      "extractor_revision",
+      "ontology_versions"
+    ],
+    "title": "GraphSnapshot",
+    "type": "object"
+  }
+}

@@ -51,6 +51,9 @@ def _run(request: Request, payload: AgentRunRequest, principal: Principal) -> Ag
             appointment_date=payload.appointment_date,
             slot_id=payload.slot_id,
             booking_proposal_id=payload.booking_proposal_id,
+            conversation_id=payload.conversation_id,
+            rag_document_ids=payload.rag_document_ids,
+            max_retrieval_attempts=payload.max_retrieval_attempts,
             request_id=payload.request_id or str(uuid4()),
             roles=set(principal.roles),
             scopes=set(principal.scopes),
@@ -76,6 +79,13 @@ def _run(request: Request, payload: AgentRunRequest, principal: Principal) -> Ag
 @router.get("/health")
 def agents_health():
     return {"status": "ok", "enabled": True, "fhir_enabled": False}
+
+
+@router.delete("/conversations/{conversation_id}", status_code=204)
+def clear_agent_conversation(request: Request, conversation_id: str, principal: Principal = Depends(auth_guard)):
+    require_scope(principal, "rag:read")
+    request.app.state.container.agent_runner.conversations.clear(
+        tenant_id=principal.tenant_id, subject_id=principal.subject, conversation_id=conversation_id)
 
 
 @router.post("/run", response_model=AgentRunResponse)

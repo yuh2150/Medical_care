@@ -67,6 +67,24 @@ class ApplicationSettings:
     skin_artifact_retention_days: int = 30
     s3_server_side_encryption: str | None = None
     s3_kms_key_id: str | None = None
+    rag_medical_query_enabled: bool = False
+    rag_semantic_chunking_enabled: bool = False
+    rag_agentic_enabled: bool = False
+    rag_reranker_original_query: bool = False
+    rag_reranker_include_title: bool = False
+    rag_reranker_weight: float = 1.0
+    rag_bm25_title_boost: float = 2.0
+    rag_rerank_top_k: int = 40
+    rag_context_document_quota: int = 2
+    rag_context_token_budget: int = 6000
+    kg_enabled: bool = False
+    kg_adaptive_enabled: bool = False
+    kg_storage_enabled: bool = False
+    kg_uri: str = "bolt://127.0.0.1:57687"
+    kg_username: str = "neo4j"
+    kg_password: str = ""
+    kg_snapshot_manifest: str | None = None
+    kg_ontology_registry: str = "configs/knowledge_graph/ontology_registry.json"
 
     @classmethod
     def from_env(cls) -> ApplicationSettings:
@@ -80,6 +98,24 @@ class ApplicationSettings:
             database_url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
 
         settings = cls(
+            rag_medical_query_enabled=bool_env_first("RAG_MEDICAL_QUERY_ENABLED", default=False),
+            rag_semantic_chunking_enabled=bool_env_first("RAG_SEMANTIC_CHUNKING_ENABLED", default=False),
+            rag_agentic_enabled=bool_env_first("RAG_AGENTIC_ENABLED", default=False),
+            kg_enabled=bool_env_first("KG_ENABLED", default=False),
+            kg_adaptive_enabled=bool_env_first("KG_ADAPTIVE_ENABLED", default=False),
+            kg_storage_enabled=bool_env_first("KG_STORAGE_ENABLED", default=False),
+            kg_uri=env_first("KG_URI", default="bolt://127.0.0.1:57687") or "bolt://127.0.0.1:57687",
+            kg_username=env_first("KG_USERNAME", default="neo4j") or "neo4j",
+            kg_password=env_first("KG_PASSWORD", default="") or "",
+            kg_snapshot_manifest=env_first("KG_SNAPSHOT_MANIFEST"),
+            kg_ontology_registry=env_first("KG_ONTOLOGY_REGISTRY", default="configs/knowledge_graph/ontology_registry.json") or "configs/knowledge_graph/ontology_registry.json",
+            rag_reranker_original_query=bool_env_first("RAG_RERANKER_ORIGINAL_QUERY", default=False),
+            rag_reranker_include_title=bool_env_first("RAG_RERANKER_INCLUDE_TITLE", default=False),
+            rag_reranker_weight=float(env_first("RAG_RERANKER_WEIGHT", default="1.0") or "1.0"),
+            rag_bm25_title_boost=float(env_first("RAG_BM25_TITLE_BOOST", default="2.0") or "2.0"),
+            rag_rerank_top_k=int(env_first("RAG_RERANK_TOP_K", default="40") or "40"),
+            rag_context_document_quota=int(env_first("RAG_CONTEXT_DOCUMENT_QUOTA", default="2") or "2"),
+            rag_context_token_budget=int(env_first("RAG_CONTEXT_TOKEN_BUDGET", default="6000") or "6000"),
             environment=env_first("ENVIRONMENT", "APP_ENV", default="local") or "local",
             service_name=env_first("SERVICE_NAME", default="medical-care-service") or "medical-care-service",
             database_url=database_url,
@@ -105,7 +141,8 @@ class ApplicationSettings:
             rag_fusion_top_k=int(env_first("RAG_FUSION_TOP_K", default="40") or "40"),
             rag_rrf_k=int(env_first("RAG_RRF_K", default="60") or "60"),
             rag_reranker_enabled=bool_env_first("RAG_RERANKER_ENABLED", default=False),
-            rag_reranker_model=env_first("RAG_RERANKER_MODEL", default="BAAI/bge-reranker-v2-m3") or "BAAI/bge-reranker-v2-m3",
+            rag_reranker_model=env_first("RAG_RERANKER_MODEL", default="BAAI/bge-reranker-v2-m3")
+            or "BAAI/bge-reranker-v2-m3",
             rag_final_top_k=int(env_first("RAG_FINAL_TOP_K", default="8") or "8"),
             rag_chunk_size=int(env_first("RAG_CHUNK_SIZE", default="1200") or "1200"),
             rag_chunk_overlap=int(env_first("RAG_CHUNK_OVERLAP", default="160") or "160"),
@@ -113,17 +150,12 @@ class ApplicationSettings:
             rag_llm_api_key=env_first("RAG_LLM_API_KEY", "OPENAI_API_KEY", "LITELLM_API_KEY"),
             rag_llm_base_url=env_first("RAG_LLM_BASE_URL", "OPENAI_BASE_URL", "LITELLM_BASE_URL"),
             rag_outbound_llm_policy=env_first("RAG_OUTBOUND_LLM_POLICY", default="blocked") or "blocked",
-            rag_knowledge_classification=env_first(
-                "RAG_KNOWLEDGE_CLASSIFICATION", default="restricted"
-            )
+            rag_knowledge_classification=env_first("RAG_KNOWLEDGE_CLASSIFICATION", default="restricted")
             or "restricted",
-            rag_outbound_provider=env_first("RAG_OUTBOUND_PROVIDER", default="unconfigured")
-            or "unconfigured",
+            rag_outbound_provider=env_first("RAG_OUTBOUND_PROVIDER", default="unconfigured") or "unconfigured",
             rag_outbound_allowed_providers=env_first("RAG_OUTBOUND_ALLOWED_PROVIDERS", default="") or "",
             rag_outbound_allowed_tenants=env_first("RAG_OUTBOUND_ALLOWED_TENANTS", default="") or "",
-            rag_outbound_allowed_purposes=env_first(
-                "RAG_OUTBOUND_ALLOWED_PURPOSES", default="medical_knowledge"
-            )
+            rag_outbound_allowed_purposes=env_first("RAG_OUTBOUND_ALLOWED_PURPOSES", default="medical_knowledge")
             or "medical_knowledge",
             rag_synthetic_demo_mode=bool_env_first("RAG_SYNTHETIC_DEMO_MODE", default=False),
             hitl_enabled=bool_env_first("HITL_ENABLED", default=False),
@@ -138,19 +170,21 @@ class ApplicationSettings:
             model_preload_on_startup=bool_env_first("MODEL_PRELOAD_ON_STARTUP", default=False),
             skin_model_checkpoint=env_first(
                 "SKIN_MODEL_CHECKPOINT", default="artifacts/experiments/vit_ham10000/model_best.pt"
-            ) or "artifacts/experiments/vit_ham10000/model_best.pt",
+            )
+            or "artifacts/experiments/vit_ham10000/model_best.pt",
             skin_model_metadata=env_first(
                 "SKIN_MODEL_METADATA", default="artifacts/experiments/vit_ham10000/inference_metadata.json"
-            ) or "artifacts/experiments/vit_ham10000/inference_metadata.json",
+            )
+            or "artifacts/experiments/vit_ham10000/inference_metadata.json",
             skin_calibration_artifact=env_first(
                 "SKIN_CALIBRATION_ARTIFACT", default="artifacts/reports/ai07/calibration-v1.json"
-            ) or "artifacts/reports/ai07/calibration-v1.json",
+            )
+            or "artifacts/reports/ai07/calibration-v1.json",
             skin_ood_threshold_artifact=env_first(
                 "SKIN_OOD_THRESHOLD_ARTIFACT", default="artifacts/reports/ai07/ood-threshold-v1.json"
-            ) or "artifacts/reports/ai07/ood-threshold-v1.json",
-            skin_artifact_retention_days=int(
-                env_first("SKIN_ARTIFACT_RETENTION_DAYS", default="30") or "30"
-            ),
+            )
+            or "artifacts/reports/ai07/ood-threshold-v1.json",
+            skin_artifact_retention_days=int(env_first("SKIN_ARTIFACT_RETENTION_DAYS", default="30") or "30"),
             s3_server_side_encryption=env_first("S3_SERVER_SIDE_ENCRYPTION"),
             s3_kms_key_id=env_first("S3_KMS_KEY_ID"),
         )
@@ -159,9 +193,7 @@ class ApplicationSettings:
         if settings.rag_outbound_llm_policy not in {"blocked", "synthetic", "approved"}:
             raise ValueError("RAG_OUTBOUND_LLM_POLICY must be blocked, synthetic, or approved")
         if settings.rag_knowledge_classification not in {"restricted", "synthetic", "approved"}:
-            raise ValueError(
-                "RAG_KNOWLEDGE_CLASSIFICATION must be restricted, synthetic, or approved"
-            )
+            raise ValueError("RAG_KNOWLEDGE_CLASSIFICATION must be restricted, synthetic, or approved")
         if settings.rag_synthetic_demo_mode and (
             settings.environment.lower() in {"staging", "prod", "production"}
             or settings.rag_knowledge_classification != "synthetic"
@@ -169,7 +201,9 @@ class ApplicationSettings:
         ):
             raise ValueError("Synthetic demo mode requires a non-production synthetic-only runtime")
         if settings.ai08_synthetic_demo_enabled and settings.environment.lower() in {
-            "staging", "prod", "production",
+            "staging",
+            "prod",
+            "production",
         }:
             raise ValueError("AI08 synthetic demo mode is forbidden outside local/test environments")
         if settings.hitl_enabled and not settings.database_url.startswith(
@@ -229,16 +263,16 @@ class RuntimeSettings(BaseModel):
                 raise ConfigError(f"Missing MinIO/S3 runtime settings: {', '.join(missing)}")
 
         if (metadata_backend in {"postgres", "sql"} or self.postgres_enabled) and not self.postgres_url:
-            raise ConfigError(
-                "Missing Postgres runtime setting: APP_DATABASE_URL/DATABASE_URL/POSTGRES_URL"
-            )
+            raise ConfigError("Missing Postgres runtime setting: APP_DATABASE_URL/DATABASE_URL/POSTGRES_URL")
 
     @classmethod
     def from_env(cls) -> RuntimeSettings:
         return cls(
             app_env=env_first("APP_ENV", default="dev") or "dev",
             log_level=env_first("APP_LOG_LEVEL", "LOG_LEVEL", default="INFO") or "INFO",
-            artifacts_root=Path(env_first("ARTIFACTS_LOCAL_ROOT", "APP_ARTIFACTS_ROOT", default="artifacts") or "artifacts"),
+            artifacts_root=Path(
+                env_first("ARTIFACTS_LOCAL_ROOT", "APP_ARTIFACTS_ROOT", default="artifacts") or "artifacts"
+            ),
             mlflow_tracking_uri=env_first("MLFLOW_TRACKING_URI"),
             artifact_backend=env_first("APP_ARTIFACT_BACKEND", default="local") or "local",
             metadata_backend=env_first("APP_METADATA_BACKEND", default="local") or "local",

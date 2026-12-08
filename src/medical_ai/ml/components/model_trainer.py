@@ -373,7 +373,7 @@ class ModelTrainer:
 	def _load_checkpoint(self, model: nn.Module, optimizer: torch.optim.Optimizer, scheduler, scaler: Optional[GradScaler]):
 		if not self.checkpoint_path.exists():
 			return 0, -1.0
-		payload = torch.load(self.checkpoint_path, map_location=self.device)
+		payload = torch.load(self.checkpoint_path, map_location=self.device, weights_only=True)
 		model.load_state_dict(payload.get("model_state", {}))
 		optimizer.load_state_dict(payload.get("optimizer_state", {}))
 		if scheduler and payload.get("scheduler_state"):
@@ -551,7 +551,7 @@ class ModelTrainer:
 					break
 
 			if self.best_model_path.exists():
-				model.load_state_dict(torch.load(self.best_model_path, map_location=self.device))
+				model.load_state_dict(torch.load(self.best_model_path, map_location=self.device, weights_only=True))
 			test_metrics = self._evaluate(model, test_loader, criterion)
 			labels, preds, probs, indices = self._collect_predictions(model, test_loader)
 			macro_precision = precision_score(labels, preds, average="macro", zero_division=0)
