@@ -1,102 +1,88 @@
+name: medicalcare-airflow-staging
+x-airflow: &airflow
+  image: medicalcare-airflow:py312
+  build:
+    context: ..
+    dockerfile: airflow/Dockerfile
+  environment: &environment
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Generate staging env}@airflow-metadata:5432/airflow_staging
+    AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY:?Generate staging env}
+    AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEB_SECRET:?Generate staging env}
+    AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT: 'false'
+    AIRFLOW__WEBSERVER__EXPOSE_CONFIG: 'false'
+    AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+    MEDICALCARE_TRAINING_ENABLED: 'false'
+    MEDICALCARE_RAG_INGESTION_ENABLED: 'false'
+    AIRFLOW_ENV: staging
+  volumes: [airflow-staging-logs:/opt/airflow/logs]
+  networks: [default]
 services:
-  airflow-webserver:
-    image: apache/airflow:2.8.4-python3.10
+  postgres:
+    profiles: [airflow]
+    image: postgres:16
     environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      # Shared infra postgres from infra/compose/postgres.yaml (published at host:5433).
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5433}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-medicalcare}
-      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/repo/airflow/dags
-      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
-      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "False"
-      AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT: "False"
-      AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "True"
-      AIRFLOW__WEBSERVER__SECRET_KEY: change-me
-      AIRFLOW_ENV: dev
-      PYTHONPATH: /opt/airflow/repo
-      PIP_EXTRA_REQUIREMENTS: -r /opt/airflow/repo/requirements.txt
-      S3_ENABLED: ${S3_ENABLED:-true}
-      # Shared infra minio from infra/compose/minio.yaml (published at host:9000).
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://host.docker.internal:9000}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_BUCKET: ${S3_BUCKET:-medicalcare}
-      S3_PREFIX: ${S3_PREFIX:-artifacts}
-      ARTIFACTS_LOCAL_ROOT: ${ARTIFACTS_LOCAL_ROOT:-/opt/airflow/repo/.cache/medicalcare/artifacts}
-    volumes:
-      - ../:/opt/airflow/repo
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-    ports:
-      - "8080:8080"
-    command: webserver
-
-  airflow-scheduler:
-    image: apache/airflow:2.8.4-python3.10
-    environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5433}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-medicalcare}
-      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/repo/airflow/dags
-      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
-      AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT: "False"
-      AIRFLOW_ENV: dev
-      PYTHONPATH: /opt/airflow/repo
-      PIP_EXTRA_REQUIREMENTS: -r /opt/airflow/repo/requirements.txt
-      S3_ENABLED: ${S3_ENABLED:-true}
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://host.docker.internal:9000}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_BUCKET: ${S3_BUCKET:-medicalcare}
-      S3_PREFIX: ${S3_PREFIX:-artifacts}
-      ARTIFACTS_LOCAL_ROOT: ${ARTIFACTS_LOCAL_ROOT:-/opt/airflow/repo/.cache/medicalcare/artifacts}
-    volumes:
-      - ../:/opt/airflow/repo
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-    command: scheduler
-
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: ${AIRFLOW_DB_PASSWORD:?Generate staging env}
+      POSTGRES_DB: airflow_staging
+    volumes: [airflow-staging-db:/var/lib/postgresql/data]
+    networks:
+      default:
+        aliases: [airflow-metadata]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U airflow -d airflow_staging']
+      interval: 2s
+      retries: 30
   airflow-init:
-    image: apache/airflow:2.8.4-python3.10
+    <<: *airflow
+    profiles: [airflow]
     environment:
-      AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: ${AIRFLOW_DB_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://postgres:postgres@host.docker.internal:5433/medicalcare}
-      POSTGRES_HOST: ${POSTGRES_HOST:-host.docker.internal}
-      POSTGRES_PORT: ${POSTGRES_PORT:-5433}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-medicalcare}
-      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/repo/airflow/dags
-      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
-      AIRFLOW_ENV: dev
-      PYTHONPATH: /opt/airflow/repo
-      PIP_EXTRA_REQUIREMENTS: -r /opt/airflow/repo/requirements.txt
-      S3_ENABLED: ${S3_ENABLED:-true}
-      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://host.docker.internal:9000}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
-      S3_REGION: ${S3_REGION:-us-east-1}
-      S3_BUCKET: ${S3_BUCKET:-medicalcare}
-      S3_PREFIX: ${S3_PREFIX:-artifacts}
-      ARTIFACTS_LOCAL_ROOT: ${ARTIFACTS_LOCAL_ROOT:-/opt/airflow/repo/.cache/medicalcare/artifacts}
-    volumes:
-      - ../:/opt/airflow/repo
-      - ./logs:/opt/airflow/logs
-      - ./plugins:/opt/airflow/plugins
-    command: >
-      bash -c "airflow db migrate &&
-      airflow users create --username admin --firstname Admin --lastname User --role Admin --email admin@example.com --password admin"
-
+      <<: *environment
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?Generate staging env}
+    depends_on:
+      postgres: {condition: service_healthy}
+    command:
+      - bash
+      - -ec
+      - |
+        airflow db migrate
+        if ! airflow users list --output json | python -c 'import json,sys; sys.exit(0 if any(u["username"]=="staging-admin" for u in json.load(sys.stdin)) else 1)'; then
+          airflow users create --username staging-admin --firstname Staging --lastname Admin --role Admin --email staging-admin@example.invalid --password "$$AIRFLOW_ADMIN_PASSWORD"
+        fi
+  airflow-webserver:
+    <<: *airflow
+    profiles: [airflow]
+    command: webserver
+    ports: ['127.0.0.1:18080:8080']
+    networks: [default, edge]
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/health", timeout=5)']
+      interval: 5s
+      timeout: 6s
+      retries: 30
+  airflow-scheduler:
+    <<: *airflow
+    profiles: [airflow]
+    command: scheduler
+    depends_on:
+      airflow-init: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD-SHELL, 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 10s
+      timeout: 10s
+      retries: 20
+  airflow-verify:
+    <<: *airflow
+    profiles: [validation]
+    command: [python, /opt/medicalcare/verify_runtime.py]
+networks:
+  default:
+    internal: true
+  edge: {}
+volumes:
+  airflow-staging-db:
+  airflow-staging-logs:

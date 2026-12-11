@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 import unicodedata
 from typing import get_args
@@ -80,13 +81,21 @@ class ToolRegistry:
         if set(values) - FIELDS[call.tool]:
             raise CoreError("arguments_not_allowed_for_tool", 422)
 
-    def execute(self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False):
+    def execute(
+        self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False, idempotency_key: str | None = None
+    ):
         self.authorize(call, actor)
         if call.tool in WRITES and not confirmed:
             raise CoreError("confirmation_required", 409)
         started = time.monotonic()
         try:
-            return self.core.run(call.tool, call.arguments.model_dump(exclude_none=True), token, confirmed=confirmed)
+            return self.core.run(
+                call.tool,
+                call.arguments.model_dump(exclude_none=True),
+                token,
+                confirmed=confirmed,
+                idempotency_key=idempotency_key,
+            )
         finally:
             # Deliberately exclude subject, credentials, arguments, text, results and exceptions.
             logger.info("care_tool name=%s elapsed_ms=%d", call.tool, (time.monotonic() - started) * 1000)
@@ -260,7 +269,9 @@ class Supervisor:
                 {"tool": "triage_patient", "arguments": {"symptoms": {"description": message}}}
             )
         if any(word in text for word in ("bác sĩ", "doctor", "chuyên khoa")):
-            return ToolCall.model_validate({"tool": "search_doctors", "arguments": {"query": message}})
+            query = re.sub(r"^\s*(?:tìm\s+bác\s+sĩ|find\s+doctors?|search\s+doctors?)\s*", "", message,
+                           flags=re.IGNORECASE).strip(" ?!.")
+            return ToolCall.model_validate({"tool": "search_doctors", "arguments": {"query": query} if query else {}})
         if any(word in text for word in ("cơ sở", "bệnh viện", "facility")):
             return ToolCall.model_validate({"tool": "search_facilities", "arguments": {"query": message}})
         if any(word in text for word in ("hướng dẫn", "guideline", "y khoa", "evidence")):
@@ -291,7 +302,13 @@ class Supervisor:
         try:
             if call.tool in {"book_appointment", "reschedule_appointment"}:
                 self.availability(call, token)
-            result = self.specialists[self.group(call.tool)].execute(call, actor, token, confirmed=True)
+            result = self.specialists[self.group(call.tool)].execute(
+                call,
+                actor,
+                token,
+                confirmed=True,
+                idempotency_key=identity if call.tool == "book_appointment" else None,
+            )
             response = self.result(pending["conversation_id"], call, result)
             self.store.finish(actor.subject, identity, "completed")
             return self.save(actor, response)

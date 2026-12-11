@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import asyncio
-import time
 from typing import TYPE_CHECKING
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -81,13 +79,7 @@ def _register_legacy_routes(app: FastAPI, container: ApplicationContainer, metri
 
     @app.post("/predict", dependencies=[Depends(auth_guard)])
     async def predict(request: PredictionRequest):
-        start = time.perf_counter()
-        score = sum(request.features) / max(len(request.features), 1)
-        duration = time.perf_counter() - start
-        metrics.record_inference(model_name="dummy-model", model_alias="dummy", duration=duration, service=service_name, success=True)
-        result = {"score": score, "duration_ms": duration * 1000}
-        logger.info("prediction completed", feature_count=len(request.features))
-        return result
+        raise HTTPException(status_code=410, detail="Legacy numeric demo retired. Use authenticated image upload at /v1/predict.")
 
     @app.post("/predict_image", dependencies=[Depends(auth_guard)])
     async def predict_image(request: ImagePredictionRequest):
@@ -96,7 +88,4 @@ def _register_legacy_routes(app: FastAPI, container: ApplicationContainer, metri
     @app.post("/train", dependencies=[Depends(auth_guard)])
     @trace_function("train_model", attributes={"component": "ml_pipeline", "stage": "training"})
     async def train():
-        await asyncio.sleep(0.05)
-        response = {"status": "ok"}
-        logger.info("train kicked off", result=response)
-        return response
+        raise HTTPException(status_code=410, detail="Legacy training trigger retired; no training job was created.")

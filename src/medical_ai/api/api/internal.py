@@ -1,10 +1,11 @@
+import os
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from medical_ai.api.dependencies.auth import Principal, internal_auth_guard, require_role, require_scope, require_tenant
 from medical_ai.api.dependencies.container import get_container
-from medical_ai.application.training_workflows import trigger_training_job
+from medical_ai.application.training_workflows import TrainingUnavailable, trigger_training_job
 from medical_ai.platform.audit import log_audit_event
 from medical_ai.platform.persistence.inference_inventory import InferenceOrphanInventory
 from medical_ai.platform.persistence.sqlalchemy_jobs import get_engine
@@ -34,8 +35,14 @@ class ModelSwitchRequest(BaseModel):
     reason: str | None = None
 
 
+def require_model_release_operations():
+    if os.getenv("MODEL_RELEASE_OPERATIONS_ENABLED", "false").lower() != "true":
+        raise HTTPException(status_code=503, detail="Model release operations disabled pending approved release workflow.")
+
+
 @router.post("/models/reload")
 def reload_model(request: ModelReloadRequest, container=Depends(get_container)):
+    require_model_release_operations()
     container.model_predictor.set_override(
         model_uri=request.model_uri,
         model_name=request.model_name,
@@ -50,6 +57,7 @@ def reload_model(request: ModelReloadRequest, container=Depends(get_container)):
 
 @router.post("/models/switch")
 def switch_model(request: ModelSwitchRequest, container=Depends(get_container)):
+    require_model_release_operations()
     container.model_predictor.set_override(
         model_uri=request.model_uri,
         model_name=request.model_name,
@@ -67,6 +75,7 @@ def switch_model(request: ModelSwitchRequest, container=Depends(get_container)):
 
 @router.post("/models/promote")
 def promote_model(request: ModelPromoteRequest, container=Depends(get_container)):
+    require_model_release_operations()
     container.model_registry.set_alias(
         model_name=request.model_name,
         model_version=request.model_version,
@@ -98,9 +107,10 @@ class TrainRequest(BaseModel):
 
 @router.post("/train")
 def trigger_train(request: TrainRequest):
-    job = trigger_training_job(reason=request.reason)
-    log_audit_event("train_triggered", job)
-    return job
+    try:
+        return trigger_training_job(reason=request.reason)
+    except TrainingUnavailable:
+        raise HTTPException(status_code=503, detail="Training disabled; no job was created.") from None
 
 
 @router.get("/debug/model")

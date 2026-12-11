@@ -1,0 +1,27 @@
+# Opt-in ingestion only. The base staging configuration keeps this gate disabled.
+# Supply both runtime.env and the ignored ingestion.env with --env-file.
+services:
+  airflow-scheduler:
+    environment:
+      MEDICALCARE_TRAINING_ENABLED: 'false'
+      MEDICALCARE_RAG_INGESTION_ENABLED: 'true'
+      MEDICALCARE_INGEST_ROOT: /opt/airflow/data
+      RAG_API_ORIGIN: ${RAG_API_ORIGIN:?Set the HTTPS Full AI RAG API origin}
+      RAG_INGEST_TOKEN: ${RAG_INGEST_TOKEN:?Set a tenant-bound AI API upload token}
+      RAG_API_CA_FILE: ${RAG_API_CA_FILE:-}
+    volumes:
+      - type: bind
+        source: ${INGEST_DOCUMENTS_DIR:?Set an existing documents directory}
+        target: /opt/airflow/data/documents
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${RAG_TLS_DIR:?Set an existing directory for optional CA files}
+        target: /run/rag-tls
+        read_only: true
+        bind:
+          create_host_path: false
+    # LocalExecutor task processes run in this container. Allow access to the
+    # configured API without attaching it to Core/production networks.
+    networks: [default, edge]

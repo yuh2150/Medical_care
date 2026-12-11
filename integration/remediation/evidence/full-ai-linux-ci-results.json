@@ -1,0 +1,22 @@
+{
+  "steps": [
+    {
+      "step": "Lint Python in the locked Linux image",
+      "status": "passed"
+    },
+    {
+      "step": "Compile and import smoke tests",
+      "status": "passed"
+    },
+    {
+      "step": "Full test suite in Linux CPU image (no training or model downloads)",
+      "status": "passed"
+    }
+  ],
+  "github_hosted": false,
+  "production_deployed": false,
+  "pytest": {
+    "passed": 532,
+    "skipped": 10
+  }
+}

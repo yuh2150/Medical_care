@@ -1,0 +1,2 @@
+# Fix the upstream image's requests/chardet warning without mixing in the AI dependency lock.
+chardet==5.2.0 --hash=sha256:e1cf59446890a00105fe7b7912492ea04b6e6f06d4b742b2c788469e34c82970

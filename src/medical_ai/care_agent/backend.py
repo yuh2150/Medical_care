@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ssl
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -21,7 +22,14 @@ class Actor:
 
 
 class CoreClient:
-    def __init__(self, origin: str, *, client: httpx.Client | None = None, allow_local_http: bool = False):
+    def __init__(
+        self,
+        origin: str,
+        *,
+        client: httpx.Client | None = None,
+        allow_local_http: bool = False,
+        ca_file: str | None = None,
+    ):
         parsed = urlparse(origin)
         local = allow_local_http and parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1", "core"}
         if (
@@ -34,13 +42,18 @@ class CoreClient:
             raise ValueError("CORE_ORIGIN must be a trusted HTTPS origin without path or credentials")
         self.origin = origin.rstrip("/")
         self.client = client or httpx.Client(
-            timeout=httpx.Timeout(20, connect=3), follow_redirects=False, trust_env=False
+            timeout=httpx.Timeout(20, connect=3),
+            follow_redirects=False,
+            trust_env=False,
+            verify=ssl.create_default_context(cafile=ca_file),
         )
 
     def close(self):
         self.client.close()
 
-    def request(self, method: str, path: str, token: str, payload: dict | None = None):
+    def request(
+        self, method: str, path: str, token: str, payload: dict | None = None, idempotency_key: str | None = None
+    ):
         if (method, path) not in {
             ("GET", "/auth/profile"),
             ("POST", "/assistant/run"),
@@ -59,7 +72,10 @@ class CoreClient:
                 method,
                 self.origin + "/api/v1" + path,
                 json=payload,
-                headers={"Authorization": "Bearer " + token},
+                headers={
+                    "Authorization": "Bearer " + token,
+                    **({"Idempotency-Key": idempotency_key} if idempotency_key else {}),
+                },
                 follow_redirects=False,
             )
             if response.status_code >= 300:
@@ -86,7 +102,9 @@ class CoreClient:
             raise CoreError("core_identity_invalid", 401)
         return Actor(profile["id"], profile["role"])
 
-    def run(self, tool: str, arguments: dict, token: str, *, confirmed: bool = False):
+    def run(
+        self, tool: str, arguments: dict, token: str, *, confirmed: bool = False, idempotency_key: str | None = None
+    ):
         # No automatic retry, including POSTs representing reads. Unknown write outcomes are terminal locally.
         result = self.request(
             "POST",
@@ -97,6 +115,7 @@ class CoreClient:
                 "tool": tool,
                 **({"confirmed": True} if confirmed else {}),
             },
+            idempotency_key=idempotency_key,
         )
         if not isinstance(result, (dict, list)):
             raise CoreError("core_invalid_tool_output")

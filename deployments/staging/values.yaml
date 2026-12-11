@@ -17,6 +17,7 @@ env:
   SERVICE_NAME: "medicalcare-fastapi"
   ENVIRONMENT: "staging"
   DATABASE_INIT_ON_STARTUP: "false"
+  MODEL_RELEASE_OPERATIONS_ENABLED: "false"
   OTEL_TRACING_ENABLED: "true"
   OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4317"
   OTEL_EXPORTER_OTLP_INSECURE: "true"

@@ -2529,7 +2529,7 @@ requires-dist = [
     { name = "langgraph-checkpoint-postgres", specifier = ">=3,<4" },
     { name = "minio", specifier = ">=7.2,<8" },
     { name = "mlflow", specifier = ">=2.12,<4" },
-    { name = "nemoguardrails", specifier = ">=0.11,<0.13" },
+    { name = "nemoguardrails", specifier = ">=0.13,<0.14" },
     { name = "numpy", specifier = ">=1.26,<3" },
     { name = "opentelemetry-api", specifier = ">=1.24,<2" },
     { name = "opentelemetry-exporter-otlp-proto-grpc", specifier = ">=1.24,<2" },
@@ -2893,7 +2893,7 @@ wheels = [
 
 [[package]]
 name = "nemoguardrails"
-version = "0.12.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -2920,7 +2920,7 @@ dependencies = [
     { name = "watchdog" },
 ]
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/08/1c/161dae4f59f310f2df79128545200229e1bd1d0071c615b0a617e3c6545e/nemoguardrails-0.12.0-py3-none-any.whl", hash = "sha256:87a659fe56a87584e1be0722260a8f808b47517697d0c1f7cb96f09d9fd00b23", size = 5148930, upload-time = "2025-02-26T20:16:20.681Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/09/07665f8cda9c29c76e784dd1a51460277f31f0dfe7a4d4a89632beaa1455/nemoguardrails-0.13.0-py3-none-any.whl", hash = "sha256:bff2b8ca55d984ba652c7fbdc962f5272db4dabaa542db7f7be80e3eeb0688f7", size = 11083232, upload-time = "2025-03-25T18:39:32.546Z" },
 ]
 
 [[package]]

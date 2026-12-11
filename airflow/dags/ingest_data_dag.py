@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
-from airflow import DAG
 from airflow.decorators import task
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import get_current_context
 
-from src.airflow_tasks.logging_utils import log_task_failure
+from airflow import DAG
 from medical_ai.rag.orchestration.airflow_tasks import (
     emit_summary_metrics,
     index_task,
@@ -16,7 +15,7 @@ from medical_ai.rag.orchestration.airflow_tasks import (
     resolve_ingestion_request,
     resolve_source_task,
 )
-
+from src.airflow_tasks.logging_utils import log_task_failure
 
 default_args = {
     "owner": "airflow",
@@ -35,20 +34,15 @@ with DAG(
     default_args=default_args,
     description="Thin-orchestration RAG ingestion pipeline",
     schedule=None,
+    is_paused_upon_creation=True,
     catchup=False,
-    start_date=datetime(2026, 1, 1),
+    start_date=datetime(2026, 1, 1, tzinfo=UTC),
     max_active_runs=1,
     tags=["rag", "ingestion", "mlops"],
     params={
-        "dataset_name": "environment_battery",
+        "dataset_name": "documents",
         "dataset_folder": "/opt/airflow/data",
-        "collection_name": "rag-pipeline-environment-battery",
-        "persist_directory": "/opt/airflow/qdrant",
-        "vector_backend": "qdrant",
-        "tenant_id": "default",
-        "batch_size": 64,
-        "overwrite": False,
-        "emit_metrics": True,
+        "tenant_id": "",
     },
 ) as dag:
 

@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-10",
+  "timezone": "Asia/Saigon",
+  "ai_full_pytest": {"passed": 525, "skipped": 10, "failed": 0},
+  "core_unit": {"passed": 72},
+  "core_e2e": {"passed": 32},
+  "frontend_vitest": {"passed": 44},
+  "core_frontend_typecheck": "passed",
+  "core_lint": "passed_with_one_preexisting_unused_import_warning",
+  "frontend_lint": "passed",
+  "ruff": "passed",
+  "compile": "passed",
+  "uv_lock_check": "passed",
+  "application_workflow_actionlint": "both_passed",
+  "care_image_build": "passed",
+  "airflow_image_build": "passed",
+  "full_ai_dockerfile_buildkit_check": "passed",
+  "full_ai_linux_image_install_and_build": "not_executed",
+  "github_hosted_workflow_run": "not_executed",
+  "training_executed": false,
+  "clinical_enabled": false,
+  "production_deployed": false
+}

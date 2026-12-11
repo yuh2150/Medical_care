@@ -1,0 +1,115 @@
+{
+  "scope": {
+    "project": "medicalcare-staging",
+    "database": "medicalcare_staging",
+    "clinical_enabled": false,
+    "training_enabled": false
+  },
+  "upstream_mocks": false,
+  "clinical_enabled": false,
+  "training_executed": false,
+  "production_touched": false,
+  "passed": 25,
+  "cases": [
+    {
+      "case": "FE page and supported chat UI served",
+      "status": "passed"
+    },
+    {
+      "case": "Unauthenticated gateway denied",
+      "status": "passed"
+    },
+    {
+      "case": "Real Core authentication works through FE rewrite",
+      "status": "passed"
+    },
+    {
+      "case": "Clinical catalog hidden for patient",
+      "status": "passed"
+    },
+    {
+      "case": "Clinical catalog hidden for doctor",
+      "status": "passed"
+    },
+    {
+      "case": "Clinical catalog hidden for admin",
+      "status": "passed"
+    },
+    {
+      "case": "Direct Core clinical bypass denied",
+      "status": "passed"
+    },
+    {
+      "case": "Clinical Agent remains disabled",
+      "status": "passed"
+    },
+    {
+      "case": "Real doctor catalog crosses FE/Core/TLS/AI/Core",
+      "status": "passed"
+    },
+    {
+      "case": "Conversation isolation",
+      "status": "passed"
+    },
+    {
+      "case": "Write staged without automatic booking",
+      "status": "passed"
+    },
+    {
+      "case": "Staging did not reserve a slot",
+      "status": "passed"
+    },
+    {
+      "case": "Confirmation owner binding",
+      "status": "passed"
+    },
+    {
+      "case": "Conversation and pending confirmation survive AI restart",
+      "status": "passed"
+    },
+    {
+      "case": "Real appointment transaction receipt",
+      "status": "passed"
+    },
+    {
+      "case": "Confirmation replay blocked",
+      "status": "passed"
+    },
+    {
+      "case": "Durable Core idempotency receipt",
+      "status": "passed"
+    },
+    {
+      "case": "Same idempotency key cannot change payload",
+      "status": "passed"
+    },
+    {
+      "case": "Cross-patient appointment access denied",
+      "status": "passed"
+    },
+    {
+      "case": "Reschedule atomically releases old and reserves new slot",
+      "status": "passed"
+    },
+    {
+      "case": "Cancellation committed by Core",
+      "status": "passed"
+    },
+    {
+      "case": "Concurrent identical Core requests return one appointment",
+      "status": "passed"
+    },
+    {
+      "case": "Emergency preempts booking",
+      "status": "passed"
+    },
+    {
+      "case": "Emergency blocks outstanding confirmation",
+      "status": "passed"
+    },
+    {
+      "case": "Conversation deletion invalidates state",
+      "status": "passed"
+    }
+  ]
+}

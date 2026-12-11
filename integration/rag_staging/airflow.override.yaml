@@ -1,0 +1,19 @@
+services:
+  airflow-scheduler:
+    environment:
+      AIRFLOW__METRICS__STATSD_ON: 'true'
+      AIRFLOW__METRICS__STATSD_HOST: statsd
+      AIRFLOW__METRICS__STATSD_PORT: '9125'
+      AIRFLOW__METRICS__STATSD_PREFIX: airflow
+    networks: [default, edge, rag-staging]
+  airflow-webserver:
+    environment:
+      AIRFLOW__METRICS__STATSD_ON: 'true'
+      AIRFLOW__METRICS__STATSD_HOST: statsd
+      AIRFLOW__METRICS__STATSD_PORT: '9125'
+      AIRFLOW__METRICS__STATSD_PREFIX: airflow
+    networks: [default, edge, rag-staging]
+networks:
+  rag-staging:
+    external: true
+    name: medicalcare-rag-staging

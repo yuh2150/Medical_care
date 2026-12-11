@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-11",
+  "host": "Windows Python 3.12",
+  "audited_assets_mode": true,
+  "pytest": {
+    "passed": 15,
+    "failed": 0
+  },
+  "dataset_train_val_overlap": 374,
+  "release_blocked": true,
+  "training_executed": false,
+  "clinical_enabled": false,
+  "production_deployed": false
+}

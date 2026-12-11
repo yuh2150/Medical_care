@@ -1,0 +1,16 @@
+.git
+.venv*
+.cache
+.uv-cache
+.env
+.env.*
+artifacts
+data
+logs
+mlruns
+notebooks
+**/__pycache__
+**/*.pyc
+actions-runner
+temp
+trash

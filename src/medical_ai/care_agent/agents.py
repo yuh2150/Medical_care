@@ -18,10 +18,12 @@ class Specialist:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
 
-    def execute(self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False):
+    def execute(
+        self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False, idempotency_key: str | None = None
+    ):
         if call.tool not in self.capabilities:
             raise CoreError("specialist_tool_denied", 403)
-        return self.registry.execute(call, actor, token, confirmed=confirmed)
+        return self.registry.execute(call, actor, token, confirmed=confirmed, idempotency_key=idempotency_key)
 
 
 class BookingAgent(Specialist):
@@ -33,7 +35,9 @@ class HealthCheckAgent(Specialist):
     name = "health_check"
     capabilities = HEALTH | {"recommend_specialty"}
 
-    def execute(self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False):
+    def execute(
+        self, call: ToolCall, actor: Actor, token: str, *, confirmed: bool = False, idempotency_key: str | None = None
+    ):
         if call.tool in {"triage_patient", "collect_symptoms"}:
             # Separate deterministic safety tool takes precedence over collection or assessment.
             flags = ToolCall(tool="check_red_flags", arguments=call.arguments)

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from io import BytesIO
 from pathlib import Path
 
@@ -18,6 +19,37 @@ from medical_ai.ml.infrastructure.skin_artifacts import SkinArtifactStore
 CHECKPOINT = Path("artifacts/experiments/vit_ham10000/model_best.pt")
 METADATA = Path("artifacts/experiments/vit_ham10000/inference_metadata.json")
 LABELS = {"akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def inference_artifacts(tmp_path_factory):
+    """Exercise real ViT inference offline; audited assets remain an explicit qualification run.
+
+    Random initialization is a test fixture, never a trained or releasable model. No optimizer,
+    training loop, download, or production artifact write occurs. The full production architecture
+    and strict state-dict loader are retained, including real gradients for Grad-CAM.
+    """
+    global CHECKPOINT, METADATA
+    if os.environ.get("MEDICALCARE_TEST_AUDITED_ASSETS") == "true":
+        assert CHECKPOINT.is_file() and METADATA.is_file(), "Audited assets are required in qualification mode"
+        yield
+        return
+    from transformers import ViTConfig, ViTForImageClassification
+
+    directory = tmp_path_factory.mktemp("synthetic-vit-fixture")
+    original = CHECKPOINT, METADATA
+    CHECKPOINT, METADATA = directory / "untrained-test-only.pt", directory / "metadata.json"
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(20261211)
+        model = ViTForImageClassification(ViTConfig(image_size=224, patch_size=16, num_labels=7))
+        torch.save(model.state_dict(), CHECKPOINT)
+        del model
+    METADATA.write_text(json.dumps({
+        "class_labels": sorted(LABELS), "image_size": [224, 224],
+        "normalization": {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+    }), encoding="utf-8")
+    yield
+    CHECKPOINT, METADATA = original
 
 
 class MemoryObjectStore:
@@ -45,7 +77,12 @@ class MemoryObjectStore:
 
 def image_bytes(color: tuple[int, int, int]) -> bytes:
     buffer = BytesIO()
-    Image.new("RGB", (224, 224), color).save(buffer, format="PNG")
+    # Spatial texture gives the untrained fixture both positive and negative patch evidence.
+    # A uniform field can legitimately have no positive Grad-CAM attribution after ReLU.
+    row, column = np.indices((224, 224))
+    pixels = np.stack([(row * (channel + 1) + column * (channel + 3) + value) % 256
+                       for channel, value in enumerate(color)], axis=-1).astype(np.uint8)
+    Image.fromarray(pixels).save(buffer, format="PNG")
     return buffer.getvalue()
 
 
@@ -58,7 +95,7 @@ def predictor() -> LocalVitSkinPredictor:
     )
 
 
-def test_actual_checkpoint_inference_is_provenanced_and_abstains_without_trust_artifacts(
+def test_checkpoint_inference_is_provenanced_and_abstains_without_trust_artifacts(
     predictor: LocalVitSkinPredictor, tmp_path: Path,
 ):
     path = tmp_path / "synthetic.png"

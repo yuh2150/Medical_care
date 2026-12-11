@@ -14,7 +14,7 @@ def test_legacy_prediction_does_not_log_feature_values(monkeypatch, capsys):
     get_auth_settings.cache_clear()
     with TestClient(create_app()) as client:
         response = client.post("/predict", json={"features": [987654321.123]})
-    assert response.status_code == 200
+    assert response.status_code == 410
     assert "987654321.123" not in capsys.readouterr().out
 
 

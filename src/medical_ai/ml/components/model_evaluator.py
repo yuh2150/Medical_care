@@ -353,8 +353,7 @@ class ModelEvaluator:
         _add_check("min_accuracy", metrics.get("accuracy"), self.config.min_accuracy, "min")
         _add_check("min_macro_f1", metrics.get("macro_f1"), self.config.min_macro_f1, "min")
         _add_check("min_macro_recall", metrics.get("macro_recall"), self.config.min_macro_recall, "min")
-        if metrics.get("auc") is not None:
-            _add_check("min_auc", metrics.get("auc"), self.config.min_auc, "min")
+        _add_check("min_auc", metrics.get("auc"), self.config.min_auc, "min")
         _add_check("max_ece", calibration.get("ece"), self.config.max_ece, "max")
         _add_check(
             "max_latency_ms",
@@ -384,7 +383,8 @@ class ModelEvaluator:
                     })
 
         passed = all(check["passed"] for check in checks)
-        return {"passed": passed, "checks": checks}
+        return {"passed": passed, "checks": checks,
+                "thresholds_sha256": getattr(self.config, "thresholds_sha256", None)}
 
     def _build_evidently_report(
         self,

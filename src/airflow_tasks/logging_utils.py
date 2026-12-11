@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Any, Dict
+from typing import Any
 
 
 def get_task_logger(name: str) -> logging.Logger:
@@ -18,7 +18,7 @@ def get_task_logger(name: str) -> logging.Logger:
     return logger
 
 
-def log_task_failure(context: Dict[str, Any]) -> None:
+def log_task_failure(context: dict[str, Any]) -> None:
     logger = get_task_logger("airflow.task")
     task_instance = context.get("task_instance")
     dag_id = getattr(task_instance, "dag_id", "unknown")

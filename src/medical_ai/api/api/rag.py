@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from time import perf_counter
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from medical_ai.api.dependencies.auth import (
     Principal,
@@ -140,17 +142,26 @@ async def rag_upload(
 ):
     require_tenant(principal, tenant_id)
     content, mime, name = await validated_document(file)
+    observer = getattr(request.app.state.container, 'rag_ingestion_observer', None)
+    started, outcome, chunks = perf_counter(), 'error', 0
     try:
-        result = _service(request).ingest(
+        result = await run_in_threadpool(_service(request).ingest,
             tenant_id=tenant_id,
             source_name=name,
             content=content,
             content_type=mime,
         )
+        outcome = 'deduplicated' if result.deduplicated else 'prepared' if result.prepared else 'indexed'
+        chunks = 0 if result.deduplicated else result.chunks_indexed
     except ValueError as exc:
+        outcome = 'invalid'
         raise HTTPException(status_code=400, detail="Invalid or unreadable document") from exc
     except IngestConflict as exc:
+        outcome = 'conflict'
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    finally:
+        if observer is not None:
+            observer.record(outcome=outcome, seconds=perf_counter() - started, chunks=chunks)
     return RagUploadResponse(
         document_id=result.document.document_id,
         status="deduplicated" if result.deduplicated else "prepared" if result.prepared else "indexed",

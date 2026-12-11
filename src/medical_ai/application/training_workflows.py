@@ -1,12 +1,6 @@
-import uuid
-from datetime import UTC, datetime
+class TrainingUnavailable(RuntimeError):
+    """No reviewed training worker is connected; never issue a fictional job receipt."""
 
 
 def trigger_training_job(reason: str | None = None) -> dict:
-    job_id = uuid.uuid4().hex
-    return {
-        "status": "queued",
-        "job_id": job_id,
-        "reason": reason,
-        "queued_at": datetime.now(UTC).isoformat(),
-    }
+    raise TrainingUnavailable("Training is disabled; use the separately reviewed offline pipeline.")

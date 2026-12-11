@@ -1,0 +1,45 @@
+{
+  "documents": 5,
+  "chunks": 39,
+  "vectors": 39,
+  "vector_dimensions": 1024,
+  "parser": "Docling",
+  "embedding": "BGE-M3 local pretrained weights",
+  "governance": {
+    "draft": 5
+  },
+  "all_unapproved_documents_blocked_from_retrieval": true,
+  "raw_object_hashes_verified": 5,
+  "normalized_objects_verified": 5,
+  "deduplication_verified": true,
+  "unauthorized_and_cross_tenant_denied": true,
+  "clinical_train_prediction_routes_absent": true,
+  "monitoring": {
+    "api_scrape_up": 1.0,
+    "airflow_scrape_up": 1.0,
+    "indexed_uploads": 5.0,
+    "deduplicated_uploads": 2.0,
+    "new_chunks": 39.0,
+    "airflow_worker_task_successes": 6.0,
+    "airflow_scheduler_heartbeats": 94.0,
+    "api_log_entries_observed": 5,
+    "airflow_log_entries_observed": 5,
+    "upload_traces_observed": 10,
+    "grafana_dashboard": "provisioned_and_authenticated"
+  },
+  "training_executed": false,
+  "clinical_approved": false,
+  "production_deployed": false,
+  "final_airflow_state": {
+    "all_dags_paused": true,
+    "training_dagruns": 0,
+    "training_enabled": false,
+    "ingestion_enabled": false,
+    "upload_token_removed_from_scheduler": true
+  },
+  "regression": {
+    "passed": 532,
+    "skipped": 10,
+    "failed": 0
+  }
+}

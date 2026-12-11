@@ -1,0 +1,12 @@
+groups:
+  - name: rag-staging
+    rules:
+      - alert: RagApiScrapeUnavailable
+        expr: up{job="rag-api"} == 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: 'Staging RAG API scrape is unavailable'}
+      - alert: RagIngestionFailures
+        expr: increase(medical_ai_rag_ingestion_requests_total{outcome="error"}[10m]) > 0
+        labels: {severity: warning}
+        annotations: {summary: 'RAG ingestion returned an internal error'}

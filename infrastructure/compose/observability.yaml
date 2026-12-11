@@ -21,7 +21,7 @@ services:
       - ../observability/grafana/provisioning:/etc/grafana/provisioning
       - ../observability/grafana/dashboards:/var/lib/grafana/dashboards
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3301}:3000"
 
   loki:
     image: grafana/loki:2.9.8

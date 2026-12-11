@@ -14,14 +14,14 @@ model_evaluation:
   calibration_bins: 15
   latency_warmup_batches: 5
   latency_num_batches: 30
-  min_accuracy: 0.55
-  min_macro_f1: 0.40
-  min_macro_recall: 0.55
+  min_accuracy: 0.75
+  min_macro_f1: 0.65
+  min_macro_recall: 0.65
   min_auc: 0.75
-  max_ece: 0.30
-  max_latency_ms: 120.0
-  # Allow small benchmarking jitter without failing the gate.
-  latency_tolerance_ms: 2.0
+  max_ece: 0.08
+  # Exact existing acceptance limit; no additional tolerance on top of 122ms.
+  max_latency_ms: 122.0
+  latency_tolerance_ms: 0.0
   max_allowed_regression: 0.02
   enable_mlflow: true
   mlflow_tracking_uri: null

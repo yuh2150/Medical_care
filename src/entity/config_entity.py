@@ -119,10 +119,9 @@ class ModelEvaluationConfig(BaseModel):
     min_macro_recall: float = 0.65
     min_auc: float = 0.75
     max_ece: float = 0.08
-    max_latency_ms: float = 120.0
-    # Allow a small absolute tolerance (ms) for latency benchmarking jitter.
-    # Example: if max_latency_ms=120 and latency_tolerance_ms=2, then 121.9ms still fails.
-    latency_tolerance_ms: float = 2.0
+    max_latency_ms: float = 122.0
+    latency_tolerance_ms: float = 0.0
+    thresholds_sha256: Optional[str] = None
     max_allowed_regression: float = 0.02
 
     enable_mlflow: bool = True

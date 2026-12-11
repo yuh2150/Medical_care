@@ -1,0 +1,11 @@
+{
+  "passed": 5,
+  "cases": [
+    "Real browser login through Next and Core",
+    "Natural doctor search returns real Core results",
+    "Booking preview requires explicit confirmation",
+    "Browser confirmation commits a real Core appointment",
+    "No clinical controls, legacy network calls, JavaScript or HTTP 5xx errors"
+  ],
+  "synthetic_data_only": true
+}

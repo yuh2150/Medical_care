@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -157,12 +158,25 @@ def test_prediction_drift_calculation_has_no_fake_threshold():
     assert "passed" not in shifted
 
 
-def test_current_ham10000_manifests_are_blocked_by_lesion_leakage():
-    audit = audit_manifests("artifacts/data_transformation")
+def test_manifests_are_blocked_by_lesion_leakage(tmp_path):
+    if os.environ.get("MEDICALCARE_TEST_AUDITED_ASSETS") == "true":
+        root, expected_overlap = Path("artifacts/data_transformation"), 374
+    else:
+        # An isolated overlap fixture tests the same gate without shipping the medical dataset.
+        root, expected_overlap = tmp_path / "synthetic-manifests", 1
+        image = tmp_path / "synthetic-image.bin"
+        image.write_bytes(b"synthetic fixture; audit only checks file existence")
+        for split, group in (("train", "shared"), ("val", "shared"), ("test", "independent")):
+            directory = root / split
+            directory.mkdir(parents=True)
+            (directory / "manifest.csv").write_text(
+                f'image_id,dx,image_path,lesion_id\n{split},nv,"{image}",{group}\n', encoding="utf-8",
+            )
+    audit = audit_manifests(root)
     assert audit["files_complete"]
     assert not audit["leakage_check_passed"]
     assert not audit["calibration_eligible"]
-    assert audit["group_overlap"]["train_val"]["count"] == 374
+    assert audit["group_overlap"]["train_val"]["count"] == expected_overlap
 
 
 def test_tenant_artifact_retention_and_deletion():

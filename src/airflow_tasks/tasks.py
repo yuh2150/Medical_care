@@ -1,25 +1,21 @@
+from __future__ import annotations
+
 import json
 import os
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Dict, TypeVar
+from typing import TYPE_CHECKING
 
 from src.airflow_tasks.config import load_runtime_config
 from src.airflow_tasks.logging_utils import get_task_logger, log_task_success
-from medical_ai.ml.components.data_ingestion import DataIngestion
-from medical_ai.ml.components.data_transformation import DataTransformation
-from medical_ai.ml.components.data_validation import DataValidation
-from medical_ai.ml.components.model_evaluator import ModelEvaluator
-from medical_ai.ml.components.model_trainer import ModelTrainer
-from medical_ai.ml.config.configuration import ConfigurationManager
-from src.entity.artifact_entity import (
-    DataIngestionArtifact,
-    DataTransformationArtifact,
-    DataValidationArtifact,
-)
+from src.airflow_tasks.safety import require_training_enabled
+
+if TYPE_CHECKING:
+    from medical_ai.ml.config.configuration import ConfigurationManager
+    from src.entity.artifact_entity import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
 
 logger = get_task_logger(__name__)
-T = TypeVar("T")
 
 
 def _apply_mlflow_override(config_obj, mlflow_tracking_uri: str) -> None:
@@ -27,7 +23,7 @@ def _apply_mlflow_override(config_obj, mlflow_tracking_uri: str) -> None:
         config_obj.mlflow_tracking_uri = mlflow_tracking_uri
 
 
-def _artifact_to_dict(artifact: T) -> Dict:
+def _artifact_to_dict[T](artifact: T) -> dict:
     if hasattr(artifact, "model_dump"):
         return artifact.model_dump()
     if hasattr(artifact, "__dict__"):
@@ -35,7 +31,8 @@ def _artifact_to_dict(artifact: T) -> Dict:
     raise TypeError(f"Unsupported artifact type: {type(artifact)!r}")
 
 
-def _run_task(task_name: str, fn: Callable[[], T]) -> Dict:
+def _run_task[T](task_name: str, fn: Callable[[], T]) -> dict:
+    require_training_enabled()
     logger.info("Starting task: %s", task_name)
     started = time.perf_counter()
     try:
@@ -48,6 +45,7 @@ def _run_task(task_name: str, fn: Callable[[], T]) -> Dict:
 
 
 def _build_ingestion_artifact(config_manager: ConfigurationManager) -> DataIngestionArtifact:
+    from src.entity.artifact_entity import DataIngestionArtifact
     config = config_manager.get_data_ingestion_config()
     return DataIngestionArtifact(
         zip_file_path=config.local_data_file,
@@ -61,6 +59,7 @@ def _build_ingestion_artifact(config_manager: ConfigurationManager) -> DataInges
 
 
 def _build_validation_artifact(config_manager: ConfigurationManager) -> DataValidationArtifact:
+    from src.entity.artifact_entity import DataValidationArtifact
     config = config_manager.get_data_validation_config()
     report_path = Path(config.report_file)
     if not report_path.exists():
@@ -83,6 +82,7 @@ def _build_validation_artifact(config_manager: ConfigurationManager) -> DataVali
 
 
 def _build_transformation_artifact(config_manager: ConfigurationManager) -> DataTransformationArtifact:
+    from src.entity.artifact_entity import DataTransformationArtifact
     config = config_manager.get_data_transformation_config()
     root_dir = config.root_dir
     return DataTransformationArtifact(
@@ -104,8 +104,10 @@ def _load_mlflow_tracking_uri() -> str:
     return uri
 
 
-def run_data_ingestion() -> Dict:
+def run_data_ingestion() -> dict:
     def _execute():
+        from medical_ai.ml.components.data_ingestion import DataIngestion
+        from medical_ai.ml.config.configuration import ConfigurationManager
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         config = config_manager.get_data_ingestion_config()
@@ -116,8 +118,10 @@ def run_data_ingestion() -> Dict:
     return _run_task("data_ingestion", _execute)
 
 
-def run_data_validation() -> Dict:
+def run_data_validation() -> dict:
     def _execute():
+        from medical_ai.ml.components.data_validation import DataValidation
+        from medical_ai.ml.config.configuration import ConfigurationManager
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         validation_config = config_manager.get_data_validation_config()
@@ -129,8 +133,10 @@ def run_data_validation() -> Dict:
     return _run_task("data_validation", _execute)
 
 
-def run_data_transformation() -> Dict:
+def run_data_transformation() -> dict:
     def _execute():
+        from medical_ai.ml.components.data_transformation import DataTransformation
+        from medical_ai.ml.config.configuration import ConfigurationManager
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         transform_config = config_manager.get_data_transformation_config()
@@ -143,8 +149,10 @@ def run_data_transformation() -> Dict:
     return _run_task("data_transformation", _execute)
 
 
-def run_model_training() -> Dict:
+def run_model_training() -> dict:
     def _execute():
+        from medical_ai.ml.components.model_trainer import ModelTrainer
+        from medical_ai.ml.config.configuration import ConfigurationManager
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         trainer_config = config_manager.get_model_trainer_config()
@@ -156,8 +164,10 @@ def run_model_training() -> Dict:
     return _run_task("model_training", _execute)
 
 
-def run_model_evaluation() -> Dict:
+def run_model_evaluation() -> dict:
     def _execute():
+        from medical_ai.ml.components.model_evaluator import ModelEvaluator
+        from medical_ai.ml.config.configuration import ConfigurationManager
         mlflow_uri = _load_mlflow_tracking_uri()
         config_manager = ConfigurationManager()
         eval_config = config_manager.get_model_evaluation_config()

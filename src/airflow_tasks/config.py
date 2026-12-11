@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 import yaml
 
@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = Path(os.getenv("AIRFLOW_CONFIG_DIR", str(REPO_ROOT / "configs" / "airflow"))).resolve()
 
 
-def _load_yaml(path: Path) -> Dict[str, Any]:
+def _load_yaml(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
     with path.open("r", encoding="utf-8") as f:
@@ -16,7 +16,7 @@ def _load_yaml(path: Path) -> Dict[str, Any]:
     return data
 
 
-def _merge_dicts(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, Any]:
+def _merge_dicts(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     """Deep merge for nested airflow runtime config."""
 
     merged = dict(base)
@@ -28,7 +28,7 @@ def _merge_dicts(base: Dict[str, Any], override: Dict[str, Any]) -> Dict[str, An
     return merged
 
 
-def load_runtime_config() -> Dict[str, Any]:
+def load_runtime_config() -> dict[str, Any]:
     env_name = os.getenv("AIRFLOW_ENV", "dev").lower()
     base_cfg = _load_yaml(CONFIG_DIR / "base.yaml")
     env_cfg = _load_yaml(CONFIG_DIR / f"{env_name}.yaml")

@@ -1,0 +1,17 @@
+{
+  "passed": 6,
+  "real_stores": [
+    "PostgreSQL16",
+    "MinIO",
+    "Qdrant1.13.6"
+  ],
+  "synthetic_data_only": true,
+  "checks": [
+    "SQL rows",
+    "collision-safe S3 keys",
+    "object metadata",
+    "named vectors and DOT distance",
+    "cross-store document identity",
+    "nonempty restore rejected"
+  ]
+}

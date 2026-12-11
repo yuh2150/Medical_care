@@ -2,17 +2,17 @@ import logging
 from datetime import timedelta
 
 import pendulum
-from airflow import DAG
-from airflow.providers.standard.operators.python import PythonOperator
+from airflow.operators.python import PythonOperator
 
+from airflow import DAG
 from src.airflow_tasks.config import load_runtime_config
 from src.airflow_tasks.logging_utils import log_task_failure
 from src.airflow_tasks.tasks import (
     run_data_ingestion,
-    run_data_validation,
     run_data_transformation,
-    run_model_training,
+    run_data_validation,
     run_model_evaluation,
+    run_model_training,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,7 +31,8 @@ with DAG(
     dag_id="medicalcare_training_pipeline",
     default_args=DEFAULT_ARGS,
     start_date=pendulum.datetime(2024, 1, 1, tz="UTC"),
-    schedule="0 2 * * *",
+    schedule=None,
+    is_paused_upon_creation=True,
     catchup=False,
     max_active_runs=1,
     tags=["medicalcare", "ml", "training"],

@@ -1,0 +1,10 @@
+mappings:
+  - match: airflow.ti_successes
+    name: airflow_task_successes_total
+  - match: airflow.ti_failures
+    name: airflow_task_failures_total
+  - match: airflow.scheduler_heartbeat
+    name: airflow_scheduler_heartbeats_total
+  - match: airflow.dagrun.duration.success.*
+    name: airflow_dagrun_success_duration_seconds
+    labels: {dag: '$1'}

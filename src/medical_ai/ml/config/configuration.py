@@ -22,6 +22,7 @@ from src.entity.config_entity import (
     ModelTrainerConfig,
 )
 from .pipeline_config import PipelineConfig
+from .acceptance import load_acceptance
 from medical_ai.core.settings import RuntimeSettings
 from src.utils.common import create_directories, read_yaml
 from src.constants.constants import CONFIG_FILE_PATH, PARAMS_FILE_PATH
@@ -206,6 +207,7 @@ class ConfigurationManager:
 
     def get_model_evaluation_config(self) -> ModelEvaluationConfig:
         config = self.config.model_evaluation
+        acceptance, acceptance_sha256 = load_acceptance()
         create_directories([config.root_dir])
 
         return ModelEvaluationConfig(
@@ -222,13 +224,14 @@ class ConfigurationManager:
             calibration_bins=config.calibration_bins,
             latency_warmup_batches=config.latency_warmup_batches,
             latency_num_batches=config.latency_num_batches,
-            min_accuracy=config.min_accuracy,
-            min_macro_f1=config.min_macro_f1,
-            min_macro_recall=config.min_macro_recall,
-            min_auc=config.min_auc,
-            max_ece=config.max_ece,
-            max_latency_ms=config.max_latency_ms,
-            latency_tolerance_ms=float(getattr(config, "latency_tolerance_ms", 2.0)),
+            min_accuracy=acceptance["min_accuracy"],
+            min_macro_f1=acceptance["min_macro_f1"],
+            min_macro_recall=acceptance["min_macro_recall"],
+            min_auc=acceptance["min_auc"],
+            max_ece=acceptance["max_ece"],
+            max_latency_ms=acceptance["max_latency_ms"],
+            latency_tolerance_ms=0.0,
+            thresholds_sha256=acceptance_sha256,
             max_allowed_regression=config.max_allowed_regression,
             enable_mlflow=config.enable_mlflow,
             mlflow_tracking_uri=config.mlflow_tracking_uri,

@@ -2,9 +2,9 @@ import logging
 from datetime import timedelta
 
 import pendulum
-from airflow import DAG
-from airflow.providers.standard.operators.python import PythonOperator
+from airflow.operators.python import PythonOperator
 
+from airflow import DAG
 from src.airflow_tasks.logging_utils import log_task_failure
 from src.airflow_tasks.orchestrator_tasks import run_training_orchestrator
 
@@ -23,6 +23,7 @@ with DAG(
     default_args=DEFAULT_ARGS,
     start_date=pendulum.datetime(2024, 1, 1, tz="UTC"),
     schedule=None,
+    is_paused_upon_creation=True,
     catchup=False,
     max_active_runs=1,
     tags=["medicalcare", "ml", "orchestrator"],
@@ -31,5 +32,3 @@ with DAG(
         task_id="run_training_orchestrator",
         python_callable=run_training_orchestrator,
     )
-
-    run_orchestrator

@@ -1,0 +1,104 @@
+name: medicalcare-rag-staging
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: rag_staging
+      POSTGRES_PASSWORD: ${RAG_DB_PASSWORD:?Generate staging env}
+      POSTGRES_DB: rag_staging
+    ports: ['127.0.0.1:55435:5432']
+    volumes: [rag-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U rag_staging -d rag_staging']
+      interval: 3s
+      retries: 30
+  minio:
+    image: minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${RAG_S3_ACCESS:?Generate staging env}
+      MINIO_ROOT_PASSWORD: ${RAG_S3_SECRET:?Generate staging env}
+    ports: ['127.0.0.1:59000:9000']
+    volumes: [rag-objects:/data]
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    ports: ['127.0.0.1:56335:6333']
+    volumes: [rag-vectors:/qdrant/storage]
+  gateway:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${RAG_RUNTIME:?Generate staging env}/tls:/tls:ro
+    ports: ['127.0.0.1:18443:443']
+    networks:
+      default:
+        aliases: [rag.internal]
+  prometheus:
+    image: prom/prometheus:v2.52.0
+    command: [--config.file=/etc/prometheus/prometheus.yml]
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - ${RAG_RUNTIME:?Generate staging env}/tls/ca.pem:/tls/ca.pem:ro
+    ports: ['127.0.0.1:19090:9090']
+  statsd:
+    image: prom/statsd-exporter:v0.28.0@sha256:4e7a1f00b9b23ef0c5b4fdbb7f4748bdc218cfdff04acc8033bc5b9f7c15009d
+    command: [--statsd.mapping-config=/etc/statsd/mapping.yaml]
+    volumes: ['./statsd.yaml:/etc/statsd/mapping.yaml:ro']
+  loki-init:
+    image: alpine/helm:3.17.3
+    user: '0:0'
+    entrypoint: [/bin/sh, -ec]
+    command: ['chown -R 10001:10001 /loki']
+    volumes: [rag-loki:/loki]
+  loki:
+    image: grafana/loki:2.9.8
+    command: [-config.file=/etc/loki/loki.yaml]
+    volumes:
+      - ./loki.yaml:/etc/loki/loki.yaml:ro
+      - rag-loki:/tmp/loki
+    ports: ['127.0.0.1:13100:3100']
+    depends_on:
+      loki-init: {condition: service_completed_successfully}
+  promtail:
+    image: grafana/promtail:2.9.8
+    command: [-config.file=/etc/promtail/config.yaml]
+    volumes:
+      - ./promtail.yaml:/etc/promtail/config.yaml:ro
+      - ${RAG_RUNTIME:?Generate staging env}/logs:/logs/api:ro
+      - airflow-logs:/logs/airflow:ro
+      - rag-promtail:/positions
+  tempo:
+    image: grafana/tempo:2.4.1
+    command: [-config.file=/etc/tempo/tempo.yaml]
+    volumes:
+      - ../../infrastructure/observability/tempo.yml:/etc/tempo/tempo.yaml:ro
+      - rag-tempo:/tmp/tempo
+    ports: ['127.0.0.1:13200:3200', '127.0.0.1:14317:4317']
+  grafana:
+    image: grafana/grafana:10.4.2
+    environment:
+      GF_SECURITY_ADMIN_USER: staging-admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Generate staging env}
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+    ports: ['127.0.0.1:13301:3000']
+    volumes:
+      - ./grafana-datasources.yaml:/etc/grafana/provisioning/datasources/staging.yaml:ro
+      - ./grafana-dashboards.yaml:/etc/grafana/provisioning/dashboards/staging.yaml:ro
+      - ./dashboard.json:/var/lib/grafana/dashboards/staging.json:ro
+      - rag-grafana:/var/lib/grafana
+networks:
+  default:
+    name: medicalcare-rag-staging
+volumes:
+  rag-postgres:
+  rag-objects:
+  rag-vectors:
+  rag-grafana:
+  rag-loki:
+  rag-tempo:
+  rag-promtail:
+  airflow-logs:
+    external: true
+    name: medicalcare-airflow-staging_airflow-staging-logs

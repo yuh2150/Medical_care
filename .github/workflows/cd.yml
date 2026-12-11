@@ -11,8 +11,13 @@ env:
   CHART_PATH: infrastructure/helm/medicalcare-mlops
 
 jobs:
+  validation:
+    uses: ./.github/workflows/ci.yml
+
   build-and-deploy-staging:
-    if: startsWith(github.ref, 'refs/heads/main')
+    needs: validation
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_STAGING_DEPLOY == 'true'
+    environment: staging
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,6 +25,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyYAML==6.0.3
+      - name: Validate staging release inputs before publication or deployment
+        env:
+          DEPLOYMENT_ENVIRONMENT: staging
+          SMOKE_TEST_URL: ${{ vars.STAGING_SMOKE_TEST_URL }}
+          KUBE_CONFIG_B64: ${{ secrets.STAGING_KUBE_CONFIG }}
+        run: python scripts/release_preflight.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -61,23 +77,34 @@ jobs:
           version: "v3.14.0"
 
       - name: Configure kubeconfig
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.STAGING_KUBE_CONFIG }}
         run: |
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > $HOME/.kube/config
+          mkdir -p "$HOME/.kube"
+          umask 077
+          test -n "$KUBE_CONFIG_B64"
+          printf '%s' "$KUBE_CONFIG_B64" | base64 -d > "$HOME/.kube/config"
 
       - name: Deploy to staging (Helm)
         run: |
-          helm upgrade --install medicalcare-staging $CHART_PATH \
+          helm upgrade --install medicalcare-staging "$CHART_PATH" \
+            --atomic --wait --timeout 5m \
             --namespace medicalcare-staging --create-namespace \
             --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \
             --set image.tag=staging-${{ github.sha }} \
             -f deployments/staging/values.yaml
 
       - name: Smoke test
-        if: ${{ env.SMOKE_TEST_URL != '' }}
-        run: curl -fsS ${{ env.SMOKE_TEST_URL }}/health
+        env:
+          SMOKE_TEST_URL: ${{ vars.STAGING_SMOKE_TEST_URL }}
+        run: |
+          test -n "$SMOKE_TEST_URL"
+          curl --fail --silent --show-error --retry 3 --connect-timeout 10 --max-time 30 "${SMOKE_TEST_URL%/}/health/ready"
 
   deploy-production:
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: validation
+    if: startsWith(github.ref, 'refs/tags/v') && vars.ENABLE_PRODUCTION_DEPLOY == 'true'
+    environment: production
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -85,6 +112,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PyYAML==6.0.3
+      - name: Validate production release inputs before publication or deployment
+        env:
+          DEPLOYMENT_ENVIRONMENT: production
+          SMOKE_TEST_URL: ${{ vars.PRODUCTION_SMOKE_TEST_URL }}
+          KUBE_CONFIG_B64: ${{ secrets.PRODUCTION_KUBE_CONFIG }}
+        run: python scripts/release_preflight.py
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -126,17 +164,26 @@ jobs:
           version: "v3.14.0"
 
       - name: Configure kubeconfig
+        env:
+          KUBE_CONFIG_B64: ${{ secrets.PRODUCTION_KUBE_CONFIG }}
         run: |
-          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > $HOME/.kube/config
+          mkdir -p "$HOME/.kube"
+          umask 077
+          test -n "$KUBE_CONFIG_B64"
+          printf '%s' "$KUBE_CONFIG_B64" | base64 -d > "$HOME/.kube/config"
 
       - name: Deploy to production (Helm)
         run: |
-          helm upgrade --install medicalcare-prod $CHART_PATH \
+          helm upgrade --install medicalcare-prod "$CHART_PATH" \
+            --atomic --wait --timeout 5m \
             --namespace medicalcare-prod --create-namespace \
             --set image.repository=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }} \
             --set image.tag=prod-${{ github.ref_name }} \
             -f deployments/prod/values.yaml
 
       - name: Smoke test
-        if: ${{ env.SMOKE_TEST_URL != '' }}
-        run: curl -fsS ${{ env.SMOKE_TEST_URL }}/health
+        env:
+          SMOKE_TEST_URL: ${{ vars.PRODUCTION_SMOKE_TEST_URL }}
+        run: |
+          test -n "$SMOKE_TEST_URL"
+          curl --fail --silent --show-error --retry 3 --connect-timeout 10 --max-time 30 "${SMOKE_TEST_URL%/}/health/ready"

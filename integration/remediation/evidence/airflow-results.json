@@ -1,0 +1,14 @@
+{
+  "python": "3.12",
+  "airflow": "2.11.2",
+  "metadata": "isolated PostgreSQL16",
+  "web_health": "healthy",
+  "scheduler_health": "healthy",
+  "dags_parsed": 4,
+  "disabled_entrypoints_checked": 8,
+  "scheduler_smoke": "success",
+  "all_dags_paused_after_test": true,
+  "non_validation_dagruns": 0,
+  "training_executed": false,
+  "clinical_enabled": false
+}

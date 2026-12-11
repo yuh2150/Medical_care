@@ -1,0 +1,17 @@
+{
+  "actionlint": "passed",
+  "helm": {
+    "staging": {
+      "lint": "passed",
+      "render": "passed",
+      "missing_secret_rejected": true
+    },
+    "prod": {
+      "lint": "passed",
+      "render": "passed",
+      "missing_secret_rejected": true
+    }
+  },
+  "cluster_requests": 0,
+  "production_deployed": false
+}

@@ -36,7 +36,7 @@ def create_app(supervisor: Supervisor | None = None) -> FastAPI:
         if production and origin.startswith("http:"):
             raise ValueError("Production Core transport requires HTTPS")
         supervisor = Supervisor(
-            CoreClient(origin, allow_local_http=not production),
+            CoreClient(origin, allow_local_http=not production, ca_file=os.getenv("CARE_CORE_CA_FILE")),
             StateStore(
                 os.getenv("CARE_STATE_PATH", ".cache/care-agent/state.sqlite3"),
                 key,

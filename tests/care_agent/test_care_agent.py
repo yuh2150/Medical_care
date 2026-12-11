@@ -353,6 +353,12 @@ def test_specialist_cannot_use_another_specialists_tools(rig):
         service.specialists["booking"].execute(ToolCall(tool="check_allergies"), Actor(A, "admin"), "valid")
 
 
+def test_plain_doctor_search_does_not_filter_by_the_intent_words():
+    actor = Actor(A, "customer")
+    assert Supervisor.route("Tìm bác sĩ", actor).arguments.query is None
+    assert Supervisor.route("Tìm bác sĩ Nguyễn", actor).arguments.query == "Nguyễn"
+
+
 def test_durable_encrypted_state_can_be_reopened(tmp_path):
     key = Fernet.generate_key().decode()
     path = str(tmp_path / "persistent.db")

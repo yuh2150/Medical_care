@@ -441,4 +441,4 @@ def test_dev_bypass_requires_explicit_flag(monkeypatch):
     with TestClient(create_app()) as client:
         response = client.post("/predict", json={"features": [0.1, 0.2]})
 
-    assert response.status_code == 200
+    assert response.status_code == 410

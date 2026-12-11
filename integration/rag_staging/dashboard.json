@@ -1,0 +1,205 @@
+{
+  "uid": "rag-airflow-staging",
+  "title": "RAG and Airflow staging",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "RAG API scrape",
+      "type": "stat",
+      "datasource": {
+        "uid": "rag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"rag-api\"}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Validated uploads by outcome",
+      "type": "stat",
+      "datasource": {
+        "uid": "rag-prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "medical_ai_rag_ingestion_requests_total",
+          "legendFormat": "{{outcome}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "New chunks indexed",
+      "type": "stat",
+      "datasource": {
+        "uid": "rag-prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "expr": "medical_ai_rag_ingestion_chunks_total"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Upload duration p95 \u2014 API lifetime",
+      "type": "stat",
+      "datasource": {
+        "uid": "rag-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95,sum(medical_ai_rag_ingestion_seconds_bucket) by (le))"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Airflow worker task successes",
+      "type": "stat",
+      "datasource": {
+        "uid": "rag-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "expr": "airflow_task_successes_total"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "graphMode": "area",
+        "colorMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "RAG ingestion logs",
+      "type": "logs",
+      "datasource": {
+        "uid": "rag-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "expr": "{job=\"rag-api\"} |= \"rag_upload_completed\""
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Airflow batch task logs",
+      "type": "logs",
+      "datasource": {
+        "uid": "rag-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "expr": "{job=\"airflow-task\"}"
+        }
+      ]
+    }
+  ]
+}
