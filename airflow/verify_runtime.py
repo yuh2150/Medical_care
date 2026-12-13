@@ -7,8 +7,8 @@ from airflow.models import DagBag
 from airflow.serialization.serialized_objects import SerializedDAG
 
 import airflow
+from medical_ai.orchestration.airflow import orchestrator_tasks, tasks
 from medical_ai.rag.orchestration.airflow_tasks import index_task, resolve_source_task
-from src.airflow_tasks import orchestrator_tasks, tasks
 
 
 def main():

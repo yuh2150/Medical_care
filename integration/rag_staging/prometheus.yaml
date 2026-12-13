@@ -11,6 +11,10 @@ scrape_configs:
   - job_name: airflow
     static_configs:
       - targets: ['statsd:9102']
+  - job_name: litellm-rag-demo
+    metrics_path: /metrics/
+    static_configs:
+      - targets: ['host.docker.internal:18802']
   - job_name: prometheus
     static_configs:
       - targets: ['localhost:9090']

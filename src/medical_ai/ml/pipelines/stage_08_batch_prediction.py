@@ -2,9 +2,8 @@
 
 from medical_ai.ml.components.model_predictor import ModelPredictor
 from medical_ai.ml.config.configuration import ConfigurationManager
-from src.logs.logger import logger
-from src.utils.artifact_sync import sync_artifacts_to_s3
-
+from medical_ai.ml.pipelines.artifact_sync import sync_artifacts_to_s3
+from medical_ai.platform.observability.pipeline_logging import logger
 
 STATE_NAME = "Batch Prediction"
 
@@ -31,4 +30,4 @@ if __name__ == "__main__":
         logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
     except Exception as e:
         logger.exception(e)
-        raise e
+        raise

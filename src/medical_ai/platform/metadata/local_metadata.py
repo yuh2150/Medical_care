@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any
 
 from .metadata_store import MetadataStore
 
@@ -17,12 +17,12 @@ class LocalMetadataStore(MetadataStore):
         safe_key = key.strip("/")
         return self.root_dir / safe_namespace / f"{safe_key}.json"
 
-    def put(self, namespace: str, key: str, payload: Dict[str, Any]) -> None:
+    def put(self, namespace: str, key: str, payload: dict[str, Any]) -> None:
         path = self._path(namespace, key)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    def get(self, namespace: str, key: str) -> Optional[Dict[str, Any]]:
+    def get(self, namespace: str, key: str) -> dict[str, Any] | None:
         path = self._path(namespace, key)
         if not path.exists():
             return None

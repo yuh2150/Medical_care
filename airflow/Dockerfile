@@ -9,6 +9,7 @@ ENV PYTHONPATH=/opt/medicalcare:/opt/medicalcare/src \
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=true \
     AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT=false
 COPY --chown=airflow:root src/airflow_tasks /opt/medicalcare/src/airflow_tasks
+COPY --chown=airflow:root src/medical_ai/orchestration /opt/medicalcare/src/medical_ai/orchestration
 COPY --chown=airflow:root src/medical_ai/rag/orchestration /opt/medicalcare/src/medical_ai/rag/orchestration
 COPY --chown=airflow:root configs/airflow /opt/medicalcare/configs/airflow
 COPY --chown=airflow:root airflow/dags /opt/airflow/dags

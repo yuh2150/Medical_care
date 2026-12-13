@@ -3,7 +3,6 @@ import os
 import random
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -23,13 +22,18 @@ from torch.utils.data import DataLoader
 from torchvision import transforms
 from transformers import ViTForImageClassification
 
-from src.entity.artifact_entity import DataTransformationArtifact, ModelEvaluationArtifact
-from src.entity.config_entity import ModelEvaluationConfig
-from ..mlflow import log_artifacts, log_metrics, log_params, setup_mlflow
+from medical_ai.ml.config.entities import ModelEvaluationConfig
+from medical_ai.ml.domain.artifacts import DataTransformationArtifact, ModelEvaluationArtifact
+from medical_ai.ml.infrastructure.image_preprocessing import (
+    build_evaluation_transforms,
+    extract_state_dict,
+)
+
 from ...platform.observability.config import ObservabilitySettings
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.metrics import ObservabilityMetrics
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params, setup_mlflow
 from .model_evaluator_dataset import HAM10000EvalDataset
 
 logger = get_logger(__name__)
@@ -61,7 +65,7 @@ class ModelEvaluator:
         torch.cuda.manual_seed_all(self.config.seed)
 
     @staticmethod
-    def _load_transforms_config(path: str) -> Dict:
+    def _load_transforms_config(path: str) -> dict:
         cfg_path = Path(path)
         if cfg_path.exists():
             with cfg_path.open("r", encoding="utf-8") as f:
@@ -76,18 +80,7 @@ class ModelEvaluator:
             "class_labels": [],
         }
 
-    @staticmethod
-    def _build_transforms(cfg: Dict) -> transforms.Compose:
-        size = cfg.get("image_size", [224, 224])
-        mean = cfg.get("normalization", {}).get("mean", [0.485, 0.456, 0.406])
-        std = cfg.get("normalization", {}).get("std", [0.229, 0.224, 0.225])
-        return transforms.Compose(
-            [
-                transforms.Resize(size),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=mean, std=std),
-            ]
-        )
+    _build_transforms = staticmethod(build_evaluation_transforms)
 
     @staticmethod
     def _load_split_manifest(split_dir: str) -> pd.DataFrame:
@@ -105,7 +98,7 @@ class ModelEvaluator:
         df["image_path"] = df["image_path"].astype(str)
         return df
 
-    def _build_dataloader(self, df: pd.DataFrame, transform: transforms.Compose, label_to_index: Dict[str, int]) -> DataLoader:
+    def _build_dataloader(self, df: pd.DataFrame, transform: transforms.Compose, label_to_index: dict[str, int]) -> DataLoader:
         dataset = HAM10000EvalDataset(df, label_to_index, transform)
         return DataLoader(
             dataset,
@@ -125,20 +118,13 @@ class ModelEvaluator:
         )
         return model.to(self.device)
 
-    @staticmethod
-    def _extract_state_dict(checkpoint: object) -> Dict:
-        if isinstance(checkpoint, dict):
-            for key in ["state_dict", "model_state_dict", "model", "model_state", "net", "net_state_dict"]:
-                state = checkpoint.get(key)
-                if isinstance(state, dict):
-                    return state
-        return checkpoint  # type: ignore[return-value]
+    _extract_state_dict = staticmethod(extract_state_dict)
 
-    def _predict(self, model: nn.Module, loader: DataLoader) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def _predict(self, model: nn.Module, loader: DataLoader) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         model.eval()
-        probs_list: List[np.ndarray] = []
-        labels_list: List[np.ndarray] = []
-        idx_list: List[np.ndarray] = []
+        probs_list: list[np.ndarray] = []
+        labels_list: list[np.ndarray] = []
+        idx_list: list[np.ndarray] = []
 
         # inference_mode() is slightly faster than no_grad() and also disables autograd.
         with torch.inference_mode():
@@ -157,7 +143,7 @@ class ModelEvaluator:
             np.concatenate(idx_list, axis=0),
         )
 
-    def _compute_metrics(self, probs: np.ndarray, labels: np.ndarray) -> Dict[str, float]:
+    def _compute_metrics(self, probs: np.ndarray, labels: np.ndarray) -> dict[str, float]:
         preds = probs.argmax(axis=1)
         metrics = {
             "accuracy": float(accuracy_score(labels, preds)),
@@ -181,7 +167,7 @@ class ModelEvaluator:
         one_hot[np.arange(len(labels)), labels] = 1.0
         return float(np.mean(np.sum((probs - one_hot) ** 2, axis=1)))
 
-    def _compute_calibration(self, probs: np.ndarray, labels: np.ndarray) -> Dict[str, float]:
+    def _compute_calibration(self, probs: np.ndarray, labels: np.ndarray) -> dict[str, float]:
         preds = probs.argmax(axis=1)
         confidences = probs.max(axis=1)
         correctness = (preds == labels).astype(int)
@@ -208,7 +194,7 @@ class ModelEvaluator:
             "prob_pred": prob_pred.tolist(),
         }
 
-    def _save_confusion_matrix(self, labels: np.ndarray, preds: np.ndarray, class_labels: List[str]):
+    def _save_confusion_matrix(self, labels: np.ndarray, preds: np.ndarray, class_labels: list[str]):
         import matplotlib.pyplot as plt
         from sklearn.metrics import ConfusionMatrixDisplay
 
@@ -220,7 +206,7 @@ class ModelEvaluator:
         fig.savefig(self.confusion_matrix_path, dpi=160)
         plt.close(fig)
 
-    def _save_calibration_plot(self, calibration: Dict[str, float]):
+    def _save_calibration_plot(self, calibration: dict[str, float]):
         import matplotlib.pyplot as plt
 
         fig, ax = plt.subplots(figsize=(6, 6))
@@ -233,9 +219,9 @@ class ModelEvaluator:
         fig.savefig(self.calibration_plot_path, dpi=160)
         plt.close(fig)
 
-    def _benchmark_latency(self, model: nn.Module, loader: DataLoader) -> Dict[str, float]:
+    def _benchmark_latency(self, model: nn.Module, loader: DataLoader) -> dict[str, float]:
         model.eval()
-        timings: List[float] = []
+        timings: list[float] = []
 
         with torch.inference_mode():
             for batch_idx, (images, _, _) in enumerate(loader):
@@ -264,11 +250,11 @@ class ModelEvaluator:
         mean = float(np.mean(timings_sorted))
         return {"p50_ms": float(p50), "p95_ms": float(p95), "mean_ms": mean}
 
-    def _compute_fairness(self, df: pd.DataFrame, labels: np.ndarray, preds: np.ndarray) -> Dict[str, Dict]:
-        fairness_report: Dict[str, Dict] = {}
+    def _compute_fairness(self, df: pd.DataFrame, labels: np.ndarray, preds: np.ndarray) -> dict[str, dict]:
+        fairness_report: dict[str, dict] = {}
         df = df.reset_index(drop=True)
 
-        def _group_metrics(mask: pd.Series) -> Dict[str, float]:
+        def _group_metrics(mask: pd.Series) -> dict[str, float]:
             if mask.sum() == 0:
                 return {"accuracy": None, "macro_f1": None, "macro_recall": None}
             g_labels = labels[mask.values]
@@ -305,13 +291,13 @@ class ModelEvaluator:
 
     def _compare_models(
         self,
-        new_metrics: Dict[str, float],
-        prod_metrics: Optional[Dict[str, float]],
-    ) -> Dict[str, Dict[str, Optional[float]]]:
+        new_metrics: dict[str, float],
+        prod_metrics: dict[str, float] | None,
+    ) -> dict[str, dict[str, float | None]]:
         if not prod_metrics:
             return {}
 
-        comparison: Dict[str, Dict[str, Optional[float]]] = {}
+        comparison: dict[str, dict[str, float | None]] = {}
         for key in ["accuracy", "macro_f1", "macro_recall", "auc"]:
             new_val = new_metrics.get(key)
             prod_val = prod_metrics.get(key)
@@ -323,18 +309,18 @@ class ModelEvaluator:
 
     def _quality_gate(
         self,
-        metrics: Dict[str, float],
-        calibration: Dict[str, float],
-        latency: Dict[str, float],
-        comparison: Dict[str, Dict[str, Optional[float]]],
-    ) -> Dict:
+        metrics: dict[str, float],
+        calibration: dict[str, float],
+        latency: dict[str, float],
+        comparison: dict[str, dict[str, float | None]],
+    ) -> dict:
         checks = []
 
         latency_tolerance_ms = float(getattr(self.config, "latency_tolerance_ms", 0.0) or 0.0)
 
         def _add_check(
             name: str,
-            value: Optional[float],
+            value: float | None,
             threshold: float,
             comparator: str,
             tolerance: float = 0.0,
@@ -389,8 +375,8 @@ class ModelEvaluator:
     def _build_evidently_report(
         self,
         current_df: pd.DataFrame,
-        reference_df: Optional[pd.DataFrame],
-    ) -> Optional[str]:
+        reference_df: pd.DataFrame | None,
+    ) -> str | None:
         import importlib
 
         try:
@@ -409,13 +395,13 @@ class ModelEvaluator:
                     report_mod = importlib.import_module(mod_name)
                     if hasattr(report_mod, "Report"):
                         break
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
                     report_mod = None
 
             if report_mod is None or not hasattr(report_mod, "Report"):
                 raise ModuleNotFoundError("Could not import Evidently Report")
 
-            Report = getattr(report_mod, "Report")
+            Report = report_mod.Report
 
             # Presets also moved across versions.
             preset_mod = None
@@ -428,15 +414,15 @@ class ModelEvaluator:
                     preset_mod = importlib.import_module(preset_name)
                     if hasattr(preset_mod, "ClassificationPreset"):
                         break
-                except Exception:  # noqa: BLE001
+                except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
                     preset_mod = None
 
             if preset_mod is None:
                 raise ModuleNotFoundError("Could not import Evidently presets")
 
-            ClassificationPreset = getattr(preset_mod, "ClassificationPreset")
-            DataDriftPreset = getattr(preset_mod, "DataDriftPreset")
-        except Exception as exc:  # noqa: BLE001
+            ClassificationPreset = preset_mod.ClassificationPreset
+            DataDriftPreset = preset_mod.DataDriftPreset
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             logger.warning("evidently_unavailable", error=str(exc))
             return None
 
@@ -449,7 +435,7 @@ class ModelEvaluator:
         report.save_html(str(self.evidently_report_path))
         return str(self.evidently_report_path)
 
-    def _load_reference_df(self) -> Optional[pd.DataFrame]:
+    def _load_reference_df(self) -> pd.DataFrame | None:
         ref_path = self.config.reference_manifest_path
         if ref_path is None and self.data_artifact.train_dir:
             ref_path = str(Path(self.data_artifact.train_dir) / "manifest.csv")

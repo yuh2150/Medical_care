@@ -152,6 +152,10 @@ class CanonicalRagService:
             f"{parser_label}|{self._chunker_version}|{embeddings.model_name}|{index_version}".encode()
         ).hexdigest()
 
+    def managed_documents(self):
+        from medical_ai.rag.application.managed_documents import ManagedDocuments
+        return ManagedDocuments(self, self._repository, self._storage, self._index, self._sparse_index)
+
     def ingest(
         self,
         *,
@@ -658,7 +662,7 @@ class CanonicalRagService:
                     ],
                 },
             )
-        except Exception as exc:  # noqa: BLE001 - all dependency errors must fail closed without exposing provider text
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             status = "timeout" if isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.lower() else "error"
             self._retrieval_observer.issue(kind=status)
             raise RagRetrievalUnavailable("RAG retrieval is temporarily unavailable") from None
@@ -729,7 +733,7 @@ class CanonicalRagService:
                     )
                 )
             return evidence
-        except Exception:  # noqa: BLE001 - dependency details stay inside the boundary
+        except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
             raise RagRetrievalUnavailable("Evidence retrieval is temporarily unavailable") from None
 
     def revalidate_evidence(

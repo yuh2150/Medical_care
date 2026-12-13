@@ -6,8 +6,8 @@ from medical_ai.agents.application.run_agent import RunAgent
 from medical_ai.agents.domain.models import AgentRequest, CitationReference, ToolResult
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy
-from medical_ai.agents.tools.booking_tools import BookingTool
-from medical_ai.agents.tools.patient_tools import PatientContextTool
+from medical_ai.agents.tools.proposal_patient_tools import PatientContextTool
+from medical_ai.agents.tools.proposal_tools import BookingTool
 from medical_ai.agents.tools.registry import ToolRegistry
 from medical_ai.bookings.domain import AppointmentSlot, Doctor, InMemoryProposalStore, Specialty
 from medical_ai.bookings.synthetic import SyntheticBookingDirectory

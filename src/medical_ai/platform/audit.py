@@ -31,5 +31,5 @@ def log_audit_event(event: str, payload: dict[str, Any]) -> None:
     try:
         with _AUDIT_PATH.open("a", encoding="utf-8") as f:
             f.write(json.dumps(record) + "\n")
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         logger.warning("audit_log_failed", error_type=type(exc).__name__, event=event)

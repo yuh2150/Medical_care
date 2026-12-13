@@ -80,7 +80,7 @@ async def create_inference_job(
                                  created_at=existing.created_at)
     try:
         container.enqueue_inference_job(job_id, input_uri)
-    except Exception as exc:  # noqa: BLE001 - durable outbox retries any publisher failure
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         logger.warning("inference_dispatch_deferred job_id=%s error_type=%s", job_id, type(exc).__name__)
 
     return JobCreateResponse(

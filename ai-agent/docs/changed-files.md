@@ -1,21 +1,25 @@
 # Danh sách file bàn giao
 
-## AI workspace: D:\HOCTAP8\Medical_care
+## AI workspace: D:\Project\MedicalCare\medicalcare-ai
 
-Tất cả file dưới đây là mới; không sửa source AI có sẵn:
+Các đường dẫn hiện tại sau khi thống nhất cấu trúc agent:
 
 - `src/medical_ai/care_agent/__init__.py`
-- `src/medical_ai/care_agent/schemas.py`: typed request/response và 26 tool names.
+- `src/medical_ai/agents/domain/chat.py`: typed request/response và 26 tool names.
 - `src/medical_ai/care_agent/backend.py`: fixed Core API client, verified profile, sanitized errors/receipt checks.
-- `src/medical_ai/care_agent/store.py`: encrypted TTL state và atomic confirmation claim.
-- `src/medical_ai/care_agent/service.py`: supervisor, shared tool registry, confirmation workflow.
-- `src/medical_ai/care_agent/agents.py`: Booking, Health Check, Clinical Assistant specialists.
+- `src/medical_ai/agents/memory/`: encrypted TTL state, session/patient context và atomic confirmation claim.
+- `src/medical_ai/agents/supervisor/`, `graph/workflow.py`: router, planner và confirmation workflow.
+- `src/medical_ai/agents/specialized/`: Booking, Health Check, Clinical Assistant specialists.
+- `src/medical_ai/agents/tools/`, `policies/`, `services/`: catalog, quyền/xác nhận/cấp cứu và port gọi Core.
+- `src/medical_ai/agents/infrastructure/openai_planner.py`: LiteLLM/OpenAI-compatible adapter.
 - `src/medical_ai/care_agent/api.py`: FastAPI service factory, auth, quota, endpoints.
 - `tests/care_agent/test_care_agent.py`: service, security, contract, persistence và concurrency tests.
+- `tests/care_agent/test_migration_contract.py`: giữ OpenAPI và state chờ xác nhận trước refactor.
+- `docs/agents-architecture.md`: cây thư mục, ranh giới phụ thuộc và mapping sau khi gộp.
 - `ai-agent/.env.example`, `.gitignore`, `requirements.txt`, `Dockerfile`, `Dockerfile.dockerignore`, `compose.yml`.
 - `ai-agent/README.md`, `export_openapi.py`.
 - `ai-agent/docs/implementation.md`, `safety.md`, `changed-files.md`, `test-report.md`, `openapi.json`, `pytest-results.xml`.
-- `integration/care-agent/`: guarded one-time integration scripts, initial TS/TSX payloads và README; `.before` backups ignored by Git.
+- Bộ script cài đặt một lần, payload TS/TSX và backup `.before` đã được xóa sau khi xác nhận không còn được sử dụng. Source đang chạy được duy trì trực tiếp trong Core và FE bên dưới.
 
 ## Existing Core: D:\Project\MedicalCare\medicalcare-core
 

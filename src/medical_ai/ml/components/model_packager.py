@@ -1,17 +1,18 @@
 import json
 import shutil
 from pathlib import Path
-from typing import Dict, Optional
 
 import torch
+from torch import nn
 from transformers import ViTForImageClassification
 
-from src.entity.artifact_entity import ModelPackagingArtifact
-from src.entity.config_entity import ModelPackagingConfig
-from ..mlflow import log_artifacts, log_params, setup_mlflow
+from medical_ai.ml.config.entities import ModelPackagingConfig
+from medical_ai.ml.domain.artifacts import ModelPackagingArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
-import torch.nn as nn
+from ..mlflow import log_artifacts, log_params, setup_mlflow
+
 logger = get_logger(__name__)
 
 
@@ -23,8 +24,9 @@ class _Ham10000PyFuncModel:
 
     def load_context(self, context):
         import json
-        from PIL import Image
+
         import torch
+        from PIL import Image
         from torchvision import transforms
         from transformers import ViTForImageClassification
 
@@ -107,14 +109,14 @@ class ModelPackager:
         self.transforms_path = self.root_dir / "transforms_config.json"
 
     @staticmethod
-    def _load_transforms(path: str) -> Dict:
+    def _load_transforms(path: str) -> dict:
         path_obj = Path(path)
         if not path_obj.exists():
             return {}
         with path_obj.open("r", encoding="utf-8") as f:
             return json.load(f)
 
-    def _resolve_num_classes(self, cfg: Dict) -> int:
+    def _resolve_num_classes(self, cfg: dict) -> int:
         labels = cfg.get("class_labels") or []
         return len(labels) if labels else self.config.num_classes
 
@@ -125,7 +127,7 @@ class ModelPackager:
             ignore_mismatched_sizes=True,
         )
 
-    def _export_torchscript(self, model: nn.Module, image_size: int) -> Optional[str]:
+    def _export_torchscript(self, model: nn.Module, image_size: int) -> str | None:
         if not self.config.export_torchscript:
             return None
         model.eval()
@@ -134,12 +136,12 @@ class ModelPackager:
         traced.save(str(self.torchscript_path))
         return str(self.torchscript_path)
 
-    def _export_onnx(self, model: nn.Module, image_size: int) -> Optional[str]:
+    def _export_onnx(self, model: nn.Module, image_size: int) -> str | None:
         if not self.config.export_onnx:
             return None
         try:
-            import onnx  # noqa: F401
-        except Exception as exc:  # noqa: BLE001
+                __import__("onnx")  # Probe optional dependency without an unused local import.
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             logger.warning("onnx_export_skipped", error=str(exc))
             return None
 
@@ -156,7 +158,7 @@ class ModelPackager:
         )
         return str(self.onnx_path)
 
-    def _export_mlflow(self, transforms_cfg: Dict) -> Optional[str]:
+    def _export_mlflow(self, transforms_cfg: dict) -> str | None:
         if not self.config.export_mlflow_pyfunc:
             return None
 
@@ -214,12 +216,12 @@ class ModelPackager:
         self.mlflow_model_path.joinpath("model_uri.txt").write_text(model_uri, encoding="utf-8")
         return str(self.mlflow_model_path)
 
-    def _export_bentoml(self, model: nn.Module) -> Optional[str]:
+    def _export_bentoml(self, model: nn.Module) -> str | None:
         if not self.config.export_bentoml:
             return None
         try:
             import bentoml
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             logger.warning("bentoml_export_skipped", error=str(exc))
             return None
 
@@ -258,17 +260,7 @@ class ModelPackager:
 
         requirements_path = self.root_dir / "requirements.txt"
         requirements_path.write_text(
-            "\n".join(
-                [
-                    "torch",
-                    "torchvision",
-                    "transformers",
-                    "pillow",
-                    "pandas",
-                    "numpy",
-                    "mlflow",
-                ]
-            )
+            "torch\ntorchvision\ntransformers\npillow\npandas\nnumpy\nmlflow"
             + "\n",
             encoding="utf-8",
         )

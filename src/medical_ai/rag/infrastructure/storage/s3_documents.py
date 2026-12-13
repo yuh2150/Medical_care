@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -48,3 +49,25 @@ class S3RagDocumentStorage(DocumentStoragePort):
 
     def sha256_raw_bounded(self, uri: str) -> str | None:
         return self._object_store.sha256_uri_bounded(uri)
+
+    def _manifest_uri(self, tenant_id: str, document_id: str) -> str:
+        tenant_key = sha256(tenant_id.encode()).hexdigest()
+        return self._object_store.uri_for_key(f"rag/managed/{tenant_key}/{document_id}.json")
+
+    def managed_manifest(self, *, tenant_id: str, document_id: str) -> dict | None:
+        uri = self._manifest_uri(tenant_id, document_id)
+        if not self._object_store.exists(uri):
+            return None
+        return json.loads(self._object_store.get_bytes(uri))
+
+    def put_managed_manifest(self, *, tenant_id: str, document_id: str, manifest: dict) -> None:
+        tenant_key = sha256(tenant_id.encode()).hexdigest()
+        self._object_store.put_bytes(json.dumps(manifest).encode(),
+            f"rag/managed/{tenant_key}/{document_id}.json", content_type="application/json")
+
+    def delete_managed_artifacts(self, *, tenant_id: str, document_id: str, source_name: str | None) -> None:
+        # Keys are derived from a verified manifest, never supplied by the API caller.
+        if source_name:
+            self._object_store.delete(self.raw_uri_for(document_id=document_id, source_name=source_name))
+        self._object_store.delete(self.normalized_uri_for(document_id=document_id))
+        self._object_store.delete(self._manifest_uri(tenant_id, document_id))

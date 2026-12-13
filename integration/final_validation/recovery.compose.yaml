@@ -1,0 +1,26 @@
+name: medicalcare-final-recovery
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: final_test
+      POSTGRES_PASSWORD: isolated-final-test-only
+      POSTGRES_DB: final_recovery
+    ports: ['127.0.0.1:55437:5432']
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U final_test -d final_recovery']
+      interval: 2s
+      retries: 30
+  minio:
+    image: minio/minio:latest
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: final-test
+      MINIO_ROOT_PASSWORD: isolated-final-test-only-password
+    ports: ['127.0.0.1:59002:9000']
+    tmpfs: [/data]
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    ports: ['127.0.0.1:56337:6333']
+    tmpfs: [/qdrant/storage]

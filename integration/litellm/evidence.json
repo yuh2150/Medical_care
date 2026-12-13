@@ -1,0 +1,32 @@
+{
+  "gateway": "http://localhost:4001/v1",
+  "embedding_model": "bge-m3",
+  "llm_model": "groq/openai/gpt-oss-20b",
+  "documents_embedded": 2,
+  "query_embedded": true,
+  "dimensions": 1024,
+  "normalized_vectors": true,
+  "llm_reply_received": true,
+  "rag_generation_policy": "blocked",
+  "training_executed": false,
+  "clinical_enabled": false,
+  "production_deployed": false,
+  "canonical_rag": {
+    "synthetic_only": true,
+    "stores": "SQLite/Qdrant in memory",
+    "answer_with_citation": true,
+    "blocked_policy_refuses": true,
+    "clinical_approval": false
+  },
+  "date": "2026-12-12",
+  "linux_regression": {
+    "passed": 548,
+    "skipped": 10,
+    "seconds": 26.21,
+    "network": "none",
+    "github_hosted": false
+  },
+  "focused_adapter_tests": 16,
+  "ruff": "passed",
+  "delivery_actionlint_helm": "passed"
+}

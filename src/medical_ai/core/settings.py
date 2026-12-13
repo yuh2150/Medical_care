@@ -5,8 +5,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from src.core.errors import ConfigError
-from src.utils.env_vars import bool_env_first, env_first
+from medical_ai.core.env import bool_env_first, env_first
+from medical_ai.core.errors import ConfigError
 
 
 @dataclass(frozen=True)
@@ -65,6 +65,9 @@ class ApplicationSettings:
     skin_calibration_artifact: str = "artifacts/reports/ai07/calibration-v1.json"
     skin_ood_threshold_artifact: str = "artifacts/reports/ai07/ood-threshold-v1.json"
     skin_artifact_retention_days: int = 30
+    skin_model_runtime: str = "torch"
+    skin_model_onnx: str | None = None
+    skin_model_provider: str = "auto"
     s3_server_side_encryption: str | None = None
     s3_kms_key_id: str | None = None
     rag_medical_query_enabled: bool = False
@@ -85,6 +88,12 @@ class ApplicationSettings:
     kg_password: str = ""
     kg_snapshot_manifest: str | None = None
     kg_ontology_registry: str = "configs/knowledge_graph/ontology_registry.json"
+    rag_embedding_provider: str = "local"
+    rag_embedding_model: str = "bge-m3"
+    rag_embedding_api_key: str | None = None
+    rag_embedding_base_url: str | None = None
+    rag_embedding_dimensions: int = 1024
+    rag_embedding_model_path: str | None = None
 
     @classmethod
     def from_env(cls) -> ApplicationSettings:
@@ -98,6 +107,12 @@ class ApplicationSettings:
             database_url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
 
         settings = cls(
+            rag_embedding_provider=env_first("RAG_EMBEDDING_PROVIDER", default="local") or "local",
+            rag_embedding_model=env_first("RAG_EMBEDDING_MODEL", default="bge-m3") or "bge-m3",
+            rag_embedding_api_key=env_first("RAG_EMBEDDING_API_KEY", "LITELLM_API_KEY"),
+            rag_embedding_base_url=env_first("RAG_EMBEDDING_BASE_URL", "LITELLM_BASE_URL"),
+            rag_embedding_dimensions=int(env_first("RAG_EMBEDDING_DIMENSIONS", default="1024") or "1024"),
+            rag_embedding_model_path=env_first("RAG_EMBEDDING_MODEL_PATH"),
             rag_medical_query_enabled=bool_env_first("RAG_MEDICAL_QUERY_ENABLED", default=False),
             rag_semantic_chunking_enabled=bool_env_first("RAG_SEMANTIC_CHUNKING_ENABLED", default=False),
             rag_agentic_enabled=bool_env_first("RAG_AGENTIC_ENABLED", default=False),
@@ -185,11 +200,27 @@ class ApplicationSettings:
             )
             or "artifacts/reports/ai07/ood-threshold-v1.json",
             skin_artifact_retention_days=int(env_first("SKIN_ARTIFACT_RETENTION_DAYS", default="30") or "30"),
+            skin_model_runtime=env_first("SKIN_MODEL_RUNTIME", default="torch") or "torch",
+            skin_model_onnx=env_first("SKIN_MODEL_ONNX"),
+            skin_model_provider=env_first("SKIN_MODEL_PROVIDER", default="auto") or "auto",
             s3_server_side_encryption=env_first("S3_SERVER_SIDE_ENCRYPTION"),
             s3_kms_key_id=env_first("S3_KMS_KEY_ID"),
         )
         if settings.rag_retrieval_mode not in {"dense", "hybrid"}:
             raise ValueError("RAG_RETRIEVAL_MODE must be 'dense' or 'hybrid'")
+        if settings.skin_model_provider not in {"auto", "local", "mlflow"}:
+            raise ValueError("SKIN_MODEL_PROVIDER must be auto, local or mlflow")
+        if settings.skin_model_runtime not in {"torch", "onnx"}:
+            raise ValueError("SKIN_MODEL_RUNTIME must be torch or onnx")
+        if settings.rag_embedding_provider not in {"local", "litellm"}:
+            raise ValueError("RAG_EMBEDDING_PROVIDER must be local or litellm")
+        if settings.rag_embedding_dimensions < 1:
+            raise ValueError("RAG_EMBEDDING_DIMENSIONS must be positive")
+        if settings.rag_embedding_provider == "litellm":
+            if not settings.rag_embedding_api_key or not settings.rag_embedding_base_url:
+                raise ValueError("LiteLLM embeddings require a gateway URL and Virtual Key")
+            if not env_first("QDRANT_COLLECTION"):
+                raise ValueError("Set a separate QDRANT_COLLECTION for gateway embeddings; re-indexing is required")
         if settings.rag_outbound_llm_policy not in {"blocked", "synthetic", "approved"}:
             raise ValueError("RAG_OUTBOUND_LLM_POLICY must be blocked, synthetic, or approved")
         if settings.rag_knowledge_classification not in {"restricted", "synthetic", "approved"}:

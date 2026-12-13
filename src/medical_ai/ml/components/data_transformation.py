@@ -1,19 +1,19 @@
+import json
 import os
 import random
-import shutil
-import json
 from pathlib import Path
-from typing import List, Tuple
+from typing import ClassVar
 
 import pandas as pd
 from PIL import Image
 
-from src.entity.artifact_entity import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
-from src.entity.config_entity import DataTransformationConfig
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.entities import DataTransformationConfig
+from medical_ai.ml.domain.artifacts import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
@@ -26,7 +26,7 @@ class DataTransformation:
     """Resize HAM10000 images and create stratified train/val/test splits on disk."""
 
     # Augmentation configuration for training
-    TRAIN_AUGMENTATION_CONFIG = {
+    TRAIN_AUGMENTATION_CONFIG: ClassVar[dict] = {
         "horizontal_flip": {"enabled": True, "probability": 0.5},
         "vertical_flip": {"enabled": True, "probability": 0.3},
         "rotation": {"enabled": True, "degrees": 30},
@@ -41,7 +41,7 @@ class DataTransformation:
     }
 
     # Val/test has minimal transforms (resize + normalize only)
-    VAL_TEST_AUGMENTATION_CONFIG = {
+    VAL_TEST_AUGMENTATION_CONFIG: ClassVar[dict] = {
         "horizontal_flip": {"enabled": False},
         "vertical_flip": {"enabled": False},
         "rotation": {"enabled": False},
@@ -82,11 +82,11 @@ class DataTransformation:
         train_ratio: float,
         val_ratio: float,
         seed: int,
-    ) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         rng = random.Random(seed)
-        train_idx: List[int] = []
-        val_idx: List[int] = []
-        test_idx: List[int] = []
+        train_idx: list[int] = []
+        val_idx: list[int] = []
+        test_idx: list[int] = []
 
         for _, group in df.groupby(label_col):
             group_ids = group[group_col].fillna(group["image_id"]).astype(str).unique().tolist()
@@ -105,7 +105,7 @@ class DataTransformation:
         return df.loc[train_idx].copy(), df.loc[val_idx].copy(), df.loc[test_idx].copy()
 
     def _find_image_path(self, image_id: str) -> str:
-        candidates: List[str] = []
+        candidates: list[str] = []
         for d in [self.ingestion_artifact.image_part_1_dir, self.ingestion_artifact.image_part_2_dir]:
             for ext in [".jpg", ".jpeg", ".png"]:
                 candidate = os.path.join(d, image_id + ext)
@@ -122,7 +122,7 @@ class DataTransformation:
         return path
 
     @staticmethod
-    def _save_image(src_path: str, dst_path: str, size: Tuple[int, int]):
+    def _save_image(src_path: str, dst_path: str, size: tuple[int, int]):
         with Image.open(src_path) as img:
             img = img.convert("RGB")
             img = img.resize(size)

@@ -58,7 +58,7 @@ def main():
         "for _,k in ipairs(redis.call('keys','medicalcare:auth-rate-limit:*')) do redis.call('del',k) end return 1", "0"])
     seeded = checked(
         COMPOSE + ["exec", "-T", "api", "node", "-"],
-        input=(ROOT / "ai-agent/staging/seed.cjs").read_text(encoding="utf-8"),
+        input=(ROOT.parent / "medicalcare-core/scripts/staging/seed.cjs").read_text(encoding="utf-8"),
     )
     fixture = json.loads(seeded.strip().splitlines()[-1])
     (RUNTIME / "fixtures.json").write_text(json.dumps(fixture), encoding="utf-8")

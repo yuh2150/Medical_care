@@ -4,8 +4,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_01_data_ingestion.py
       - src/medical_ai/ml/components/data_ingestion.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/platform/observability
     outs:
       - artifacts/data_ingestion/raw
@@ -17,8 +17,8 @@ stages:
       - src/medical_ai/ml/pipelines/stage_02_data_validation.py
       - src/medical_ai/ml/components/data_ingestion.py
       - src/medical_ai/ml/components/data_validation.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw
       - artifacts/data_ingestion/ingestion_status.json
@@ -30,8 +30,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_03_data_transformation.py
       - src/medical_ai/ml/components/data_transformation.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw
       - artifacts/data_ingestion/ingestion_status.json
@@ -47,8 +47,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_03_model_trainer.py
       - src/medical_ai/ml/components/model_trainer.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/mlflow
       - src/medical_ai/platform/observability
       - artifacts/data_transformation/train
@@ -65,8 +65,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_04_model_evaluation.py
       - src/medical_ai/ml/components/model_evaluator.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/mlflow
       - src/medical_ai/platform/observability
       - artifacts/data_transformation/test
@@ -82,8 +82,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_05_model_registry.py
       - src/medical_ai/ml/components/model_registry.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/mlflow
       - src/medical_ai/platform/observability
       - artifacts/experiments/vit_ham10000/model_best.pt
@@ -98,8 +98,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_06_model_packaging.py
       - src/medical_ai/ml/components/model_packager.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/mlflow
       - src/medical_ai/platform/observability
       - artifacts/experiments/vit_ham10000/model_best.pt
@@ -112,8 +112,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_07_model_deployment.py
       - src/medical_ai/ml/components/model_deployer.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/mlflow
       - src/medical_ai/platform/observability
     outs:
@@ -124,8 +124,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_08_batch_prediction.py
       - src/medical_ai/ml/components/model_predictor.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/config/configuration.py
       - src/medical_ai/platform/observability
       - artifacts/predictions/input
@@ -141,8 +141,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_09_schema_enforcement.py
       - src/medical_ai/ml/components/data_schema_enforcer.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/config/configuration.py
       - src/medical_ai/platform/observability
       - artifacts/data_ingestion/raw/HAM10000_metadata.csv
@@ -154,8 +154,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_10_data_drift.py
       - src/medical_ai/ml/components/data_drift.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/config/configuration.py
       - src/medical_ai/platform/observability
       - artifacts/data_transformation/train/manifest.csv
@@ -169,8 +169,8 @@ stages:
     deps:
       - src/medical_ai/ml/pipelines/stage_11_data_lineage.py
       - src/medical_ai/ml/components/data_lineage.py
-      - src/entity/config_entity.py
-      - src/entity/artifact_entity.py
+      - src/medical_ai/ml/config/entities.py
+      - src/medical_ai/ml/domain/artifacts.py
       - src/medical_ai/ml/config/configuration.py
     outs:
       - artifacts/lineage/lineage.json

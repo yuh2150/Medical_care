@@ -50,7 +50,7 @@ def _get_queue_length() -> float | None:
 
             client = redis.Redis(host=parsed.hostname, port=parsed.port or 6379, db=int(parsed.path.lstrip("/") or 0))
             return float(client.llen(queue_name))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             logger.warning("queue_length_redis_unavailable", error_type=type(exc).__name__)
 
     try:
@@ -63,7 +63,7 @@ def _get_queue_length() -> float | None:
             return sum(len(items or []) for items in payload.values())
 
         return float(_count(active) + _count(reserved) + _count(scheduled))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         logger.warning("queue_length_inspect_unavailable", error_type=type(exc).__name__)
         return None
 
@@ -121,7 +121,7 @@ def run_inference_job(job_id: str, input_uri: str) -> dict:
     except SQLAlchemyError:
         # Let Celery retry DB failures; the lease sweeper handles exhausted retries.
         raise
-    except Exception as exc:  # noqa: BLE001 - persist a safe failure for any predictor error
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         metrics.push_metrics(
             settings.metrics_pushgateway_url,
             job=settings.metrics_pushgateway_job,

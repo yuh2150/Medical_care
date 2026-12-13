@@ -3,22 +3,12 @@
 from __future__ import annotations
 
 import ssl
-from dataclasses import dataclass
 from urllib.parse import urlparse
 
 import httpx
 
-
-class CoreError(Exception):
-    def __init__(self, code: str, status: int = 502):
-        self.code, self.status = code, status
-        super().__init__(code)
-
-
-@dataclass(frozen=True)
-class Actor:
-    subject: str
-    role: str
+from medical_ai.agents.domain.errors import AgentError as CoreError
+from medical_ai.agents.domain.identity import Actor
 
 
 class CoreClient:

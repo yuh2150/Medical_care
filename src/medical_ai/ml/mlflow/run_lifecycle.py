@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from typing import Dict, Optional
 
 from ...platform.observability.logging_config import get_logger
 from . import setup_mlflow
@@ -13,10 +12,10 @@ logger = get_logger(__name__)
 def managed_run(
     *,
     enable_mlflow: bool,
-    tracking_uri: Optional[str],
-    experiment_name: Optional[str],
-    run_name: Optional[str],
-    tags: Optional[Dict[str, str]] = None,
+    tracking_uri: str | None,
+    experiment_name: str | None,
+    run_name: str | None,
+    tags: dict[str, str] | None = None,
 ):
     """Shared helper for MLflow run lifecycle with nested-run safety."""
 
@@ -38,5 +37,5 @@ def managed_run(
         if mlflow is not None and started:
             try:
                 mlflow.end_run()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                 logger.warning("mlflow_end_run_failed", error=str(exc))

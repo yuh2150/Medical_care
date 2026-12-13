@@ -1,6 +1,6 @@
 # Full AI image và CI/CD — 11/12/2026
 
-Full API CPU image đã build thật trên Docker Linux/Python 3.12. Image này chứa API đầy đủ và dependency inference/RAG/KG; không đóng gói checkpoint, dataset, secret hoặc artifact clinical. Chưa publish registry, push GitHub hay deploy.
+Full API CPU image đã build thật trên Docker Linux/Python 3.12. Image này chứa API đầy đủ và dependency inference/RAG/KG; không đóng gói checkpoint, dataset, secret hoặc artifact clinical. Đã push các nhánh review lên GitHub theo chấp thuận của người dùng; chưa publish registry hoặc deploy.
 
 ## Build và kiểm thử
 
@@ -25,14 +25,20 @@ python scripts/check_delivery.py
 
 [Linux evidence](evidence/full-ai-linux-ci-results.json), [runtime evidence](evidence/full-ai-image-results.json), [delivery evidence](evidence/delivery-results.json).
 
-## GitHub chưa chạy
+## GitHub Actions đã xanh
 
-Ba repo GitHub là public, tài khoản hiện có quyền push và Actions được bật. Các thay đổi đang chuẩn bị commit local để duyệt. Auto-review đã từ chối bước xuất source lên repo public vì chưa có chấp thuận rõ ràng về công khai payload; không thử đường vòng.
+Người dùng đã chấp thuận công khai source và push ba nhánh review. Không cần sửa lỗi CI sau push; toàn bộ job của ba workflow đã thành công:
 
-- AI: `yuh2150/Medical_care`, nhánh dự kiến `codex/full-ai-ci-20261211` (gồm các sửa P0/P1 staging trước đó, monitoring/RAG và build/CI lần này).
-- Core: `yuh2150/medicalcare-core`, nhánh local `codex/assistant-ci-20261211`, commit `c2179d6`.
-- Client: `yuh2150/medicalcare-client`, cùng nhánh, commit `303916b`.
+| Repo / commit | Nhánh | Workflow |
+|---|---|---|
+| AI `8a40dd5` | `codex/full-ai-ci-20261211` | [CI success](https://github.com/yuh2150/Medical_care/actions/runs/48743807050) |
+| Core `c2179d6` | `codex/assistant-ci-20261211` | [Application CI success](https://github.com/yuh2150/medicalcare-core/actions/runs/48743822205) |
+| Client `303916b` | `codex/assistant-ci-20261211` | [Application CI success](https://github.com/yuh2150/medicalcare-client/actions/runs/48743827182) |
 
-Sau khi được duyệt push, chỉ push các nhánh review này rồi theo dõi jobs và sửa lỗi hosted nếu có. CI nhận `codex/**`; CD AI chỉ nhận main/tag và còn opt-in/environment/preflight. Không merge main/master, tạo tag, bật deploy flag, publish image hoặc triển khai production trong phạm vi này. Chưa chứng nhận GitHub-hosted CI xanh, environment protection hay secret deployment từ xa.
+AI: delivery-contracts, Airflow Python 3.12 build/smoke DAG, Full AI CI image, lint/import, **532 pass / 10 skip**, runtime build/boot/auth/guard smoke, Care image build đều pass trên hosted runner. Smoke artifact đã tải về và xác minh. Core: **72 unit + 32 E2E**; Client: **44 test**; cả hai typecheck/lint/build pass.
+
+[Hosted CI evidence](evidence/github-ci-results.json), [hosted Full AI smoke artifact](evidence/github-full-ai-smoke-results.json). Image ID hosted khác local vì build độc lập; không publish registry. Không merge main/master, tạo tag, thay deploy flag/secret/protection, training hoặc deploy. CD không được kích hoạt trên các nhánh review; chưa chứng nhận deployment hoặc environment protection từ xa.
+
+Các cập nhật báo cáo/bằng chứng sau CI được lưu cục bộ, chưa push thêm; các commit trong bảng là đúng source đã được GitHub kiểm thử.
 
 Training, clinical chưa duyệt và model release operations tiếp tục tắt; dự án vẫn còn các điều kiện model/data/clinical và HA/DR chưa hoàn tất trong [báo cáo tổng](REPORT.md).

@@ -1,14 +1,14 @@
 import json
 from pathlib import Path
-from typing import Dict, List
 
-from src.entity.artifact_entity import DataLineageArtifact
-from src.entity.config_entity import DataLineageConfig
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.artifacts import get_local_artifacts_root
+from medical_ai.ml.config.entities import DataLineageConfig
+from medical_ai.ml.domain.artifacts import DataLineageArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
-from src.utils.artifacts_root import get_local_artifacts_root
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
@@ -19,7 +19,7 @@ class DataLineageVisualizer:
     def __init__(self, config: DataLineageConfig):
         self.config = config
 
-    def _build_nodes(self) -> List[Dict[str, str]]:
+    def _build_nodes(self) -> list[dict[str, str]]:
         root = get_local_artifacts_root()
         nodes = [
             {"id": "ingestion", "label": "Data Ingestion", "path": str(root / "data_ingestion")},
@@ -36,7 +36,7 @@ class DataLineageVisualizer:
         return nodes
 
     @staticmethod
-    def _build_edges() -> List[Dict[str, str]]:
+    def _build_edges() -> list[dict[str, str]]:
         return [
             {"from": "ingestion", "to": "validation"},
             {"from": "validation", "to": "transformation"},
@@ -49,12 +49,12 @@ class DataLineageVisualizer:
             {"from": "ingestion", "to": "schema"},
         ]
 
-    def _node_label(self, node: Dict[str, str]) -> str:
+    def _node_label(self, node: dict[str, str]) -> str:
         if self.config.include_paths:
             return f"{node['label']}\n{node['path']}"
         return node["label"]
 
-    def _to_mermaid(self, nodes: List[Dict[str, str]], edges: List[Dict[str, str]]) -> str:
+    def _to_mermaid(self, nodes: list[dict[str, str]], edges: list[dict[str, str]]) -> str:
         lines = ["graph TD"]
         for node in nodes:
             label = self._node_label(node).replace("\"", "'")

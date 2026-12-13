@@ -3,8 +3,9 @@
 import inspect
 import logging
 import socket
+from collections.abc import Callable
 from functools import wraps
-from typing import Any, Callable, Dict, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 from opentelemetry import trace
@@ -48,7 +49,7 @@ def _is_endpoint_reachable(endpoint: str, timeout_seconds: float = 0.3) -> bool:
         return False
 
 
-def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvider:
+def init_tracer(settings: ObservabilitySettings | None = None) -> TracerProvider:
     """Configure OTEL tracer with OTLP exporter and sane fallbacks."""
 
     global _settings
@@ -84,7 +85,7 @@ def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvi
                 insecure=_settings.otlp_insecure,
             )
             provider.add_span_processor(BatchSpanProcessor(exporter))
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         logger.warning("OTLP exporter unavailable, falling back to console exporter: %s", exc)
         provider.add_span_processor(BatchSpanProcessor(ConsoleSpanExporter()))
 
@@ -104,7 +105,7 @@ def init_tracer(settings: Optional[ObservabilitySettings] = None) -> TracerProvi
     return provider
 
 
-def instrument_fastapi_app(app, tracer_provider: Optional[TracerProvider] = None, settings: Optional[ObservabilitySettings] = None):
+def instrument_fastapi_app(app, tracer_provider: TracerProvider | None = None, settings: ObservabilitySettings | None = None):
     """Attach FastAPI instrumentation and propagate settings."""
 
     settings = settings or _settings or ObservabilitySettings()
@@ -119,11 +120,11 @@ def instrument_fastapi_app(app, tracer_provider: Optional[TracerProvider] = None
             excluded_urls=settings.metrics_path,
         )
         _fastapi_instrumented_ids.add(app_id)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         logger.warning("Failed to instrument FastAPI app: %s", exc)
 
 
-def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[str, Any]] = None):
+def trace_function(span_name: str | None = None, attributes: dict[str, Any] | None = None):
     """Decorator for manual tracing of sync/async functions."""
 
     attributes = attributes or {}
@@ -141,7 +142,7 @@ def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[st
                     try:
                         result = await fn(*args, **kwargs)
                         return result
-                    except Exception as exc:  # noqa: BLE001
+                    except Exception as exc:
                         span.record_exception(exc)
                         span.set_status(Status(StatusCode.ERROR, str(exc)))
                         raise
@@ -156,7 +157,7 @@ def trace_function(span_name: Optional[str] = None, attributes: Optional[Dict[st
                     span.set_attribute(key, value)
                 try:
                     return fn(*args, **kwargs)
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     span.record_exception(exc)
                     span.set_status(Status(StatusCode.ERROR, str(exc)))
                     raise

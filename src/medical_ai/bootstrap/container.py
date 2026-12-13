@@ -11,18 +11,19 @@ from medical_ai.agents.domain.models import AgentAuditEvent
 from medical_ai.agents.hitl.models import EvidenceRevision, ReviewRecord
 from medical_ai.agents.hitl.service import HumanReviewService
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy
-from medical_ai.agents.tools.booking_tools import BookingTool
 from medical_ai.agents.tools.claim_verification_tool import ClaimVerificationTool
 from medical_ai.agents.tools.document_analysis_tool import DocumentAnalysisTool
 from medical_ai.agents.tools.document_tool import DocumentMetadataTool
 from medical_ai.agents.tools.evidence_validation_tool import EvidenceValidationTool
 from medical_ai.agents.tools.knowledge_graph_tool import KnowledgeGraphTool
 from medical_ai.agents.tools.ml_inference_tool import MlInferenceTool
-from medical_ai.agents.tools.patient_tools import PatientContextTool
+from medical_ai.agents.tools.proposal_patient_tools import PatientContextTool
+from medical_ai.agents.tools.proposal_tools import BookingTool
 from medical_ai.agents.tools.rag_tool import RagTool
 from medical_ai.agents.tools.registry import ToolRegistry
 from medical_ai.application.ports import ModelPredictorPort, ModelRegistryPort, ObjectStorePort, UnitOfWork
 from medical_ai.bookings.domain import InMemoryProposalStore
+from medical_ai.bootstrap.embeddings import build_embeddings
 from medical_ai.claims.application.verification import ClaimVerificationService
 from medical_ai.claims.infrastructure.canonical_rag import CanonicalClaimEvidenceRetriever
 from medical_ai.core.settings import ApplicationSettings
@@ -33,7 +34,7 @@ from medical_ai.knowledge_graph.infrastructure.postgres import AssertionReposito
 from medical_ai.knowledge_graph.infrastructure.runtime import build_serving_graph
 from medical_ai.ml.application.predict_image import PredictImage
 from medical_ai.ml.application.skin_analysis import TrustworthySkinAnalysis
-from medical_ai.ml.infrastructure.local_vit import LocalVitSkinPredictor
+from medical_ai.ml.infrastructure.local_skin import LocalSkinPredictor
 from medical_ai.ml.infrastructure.mlflow_registry import MlflowModelResolver
 from medical_ai.ml.infrastructure.pytorch_predictor import MlflowPyfuncPredictor
 from medical_ai.ml.infrastructure.skin_artifacts import SkinArtifactStore
@@ -55,7 +56,6 @@ from medical_ai.rag.application.rank_blending import BlendedCandidateReranker
 from medical_ai.rag.application.retrieval import ContextBuilder, HybridRetriever
 from medical_ai.rag.application.semantic_chunking import SemanticChunker
 from medical_ai.rag.application.services import CanonicalRagService
-from medical_ai.rag.infrastructure.embeddings.bge_m3 import BgeM3Embedding
 from medical_ai.rag.infrastructure.llm.openai import OpenAiCompatibleLlm
 from medical_ai.rag.infrastructure.parsers.docling_parser import DoclingDocumentParser
 from medical_ai.rag.infrastructure.parsers.paddle_ocr import PaddleOcrFallback
@@ -115,13 +115,16 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
     graph_governance = AssertionGovernance(AssertionRepository(settings.database_url),rag_repository) if settings.kg_storage_enabled else None
     checkpoint = Path(settings.skin_model_checkpoint)
     metadata = Path(settings.skin_model_metadata)
-    if checkpoint.is_file() and metadata.is_file():
-        model_predictor = LocalVitSkinPredictor(
+    if (settings.skin_model_provider == "local" or settings.skin_model_runtime == "onnx"
+            or (settings.skin_model_provider == "auto" and checkpoint.is_file() and metadata.is_file())):
+        model_predictor = LocalSkinPredictor(
             checkpoint_path=str(checkpoint),
             metadata_path=str(metadata),
             model_name=settings.model_name,
             calibration_path=settings.skin_calibration_artifact,
             ood_threshold_path=settings.skin_ood_threshold_artifact,
+            runtime=settings.skin_model_runtime,
+            onnx_path=settings.skin_model_onnx,
         )
     else:
         model_predictor = MlflowPyfuncPredictor(
@@ -130,7 +133,7 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
             model_name=settings.model_name,
             model_alias=settings.model_alias,
         )
-    embeddings = BgeM3Embedding()
+    embeddings = build_embeddings(settings)
     qdrant_index = QdrantVectorIndex(url=settings.qdrant_url, collection_name=settings.qdrant_collection)
     sparse = None
     retriever = None
@@ -241,7 +244,7 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
             service_name=settings.service_name,
             audit_sink=lambda payload: log_audit_event("vision_inference", payload),
         )
-        if isinstance(model_predictor, LocalVitSkinPredictor)
+        if isinstance(model_predictor, LocalSkinPredictor)
         else None
     )
     claim_verification_service = ClaimVerificationService(retriever=CanonicalClaimEvidenceRetriever(rag_service))

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Dict
-
 import pandas as pd
 from PIL import Image
 from torch.utils.data import Dataset
@@ -11,7 +9,7 @@ from torchvision import transforms
 class HAM10000Dataset(Dataset):
     """Reusable dataset class extracted from trainer for smaller module boundaries."""
 
-    def __init__(self, df: pd.DataFrame, label_to_index: Dict[str, int], transform: transforms.Compose):
+    def __init__(self, df: pd.DataFrame, label_to_index: dict[str, int], transform: transforms.Compose):
         self.df = df.reset_index(drop=True)
         self.label_to_index = label_to_index
         self.transform = transform

@@ -238,3 +238,34 @@ logs/
 .tools/
 
 docs
+
+# Private reports and graduation thesis documents
+[Rr][Ee][Pp][Oo][Rr][Tt]/
+[Rr][Ee][Pp][Oo][Rr][Tt][Ss]/
+thesis/
+dissertation/
+bao-cao/
+bao_cao/
+~$*
+
+# Local credentials (keep configuration templates versionable)
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+!.env.template
+!.env.*.template
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Private database exports and backups
+backups/
+*.dump
+*.sql.gz
+*.sql.zip
+*.bak

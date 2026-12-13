@@ -1,4 +1,5 @@
 """Verify real data, security boundaries and every monitoring backend without printing secrets/content."""
+import argparse
 import hashlib
 import json
 import os
@@ -35,6 +36,9 @@ def retry(check):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--data-only', action='store_true', help='Read-only stored batch reconciliation after a restart; performs no upload or historical-counter assertions')
+    args = parser.parse_args()
     env = read_env('api.env')
     assert env['DATABASE_URL'].endswith('@127.0.0.1:55435/rag_staging')
     os.environ.update(env)
@@ -63,6 +67,18 @@ def main():
     assert offset is None and len(points) == len(actual_chunks) > 0
     assert {str(point.id) for point in points} == {chunk.chunk_id for chunk in actual_chunks}
     assert all(len(point.vector) == 1024 for point in points)
+    if args.data_only:
+        from datetime import UTC, datetime
+        result = {'status': 'PASS', 'tested_at': datetime.now(UTC).isoformat(),
+            'scope': 'read-only stored batch reconciliation; not a new batch execution',
+            'documents': len(documents), 'chunks': len(actual_chunks), 'vectors': len(points),
+            'raw_hashes_match': True, 'normalized_artifacts_exist': True,
+            'chunk_vector_ids_match': True, 'governance': 'draft/restricted, non-retrievable'}
+        output = ROOT / '.cache/final-integration/batch-stores.json'
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(result, indent=2), encoding='utf-8')
+        print(f'Stored batch reconciliation PASS: {len(documents)} documents, {len(actual_chunks)} matching chunks/vectors; no ingestion executed.')
+        return
     api = read_env('airflow.env')
     tls = ssl.create_default_context(cafile=str(RUNTIME / 'tls/ca.pem'))
     with httpx.Client(base_url='https://localhost:18443', verify=tls, trust_env=False, timeout=60) as client:

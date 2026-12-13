@@ -72,7 +72,7 @@ class JobDelivery:
             try:
                 self.publish(due_id, input_uri)
                 published += 1
-            except Exception as exc:  # noqa: BLE001 - any publisher failure is retried from outbox
+            except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                 error = exc
             with Session(self.engine) as session, session.begin():
                 row = session.get(Outbox, due_id)

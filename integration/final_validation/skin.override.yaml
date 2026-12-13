@@ -1,0 +1,8 @@
+# Optional isolated staging profile; never include in production Compose.
+services:
+  api:
+    environment:
+      SKIN_RESEARCH_ENABLED: 'true'
+      STAGING_ISOLATED: 'true'
+      DEPLOYMENT_ENVIRONMENT: staging
+      SKIN_AI_URL: https://core.internal/staging-skin

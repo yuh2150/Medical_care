@@ -2,26 +2,13 @@
 
 from medical_ai.ml.components.model_trainer import ModelTrainer
 from medical_ai.ml.config.configuration import ConfigurationManager
-from src.entity.artifact_entity import DataTransformationArtifact
-from src.logs.logger import logger
-from src.utils.artifact_sync import sync_artifacts_to_s3
-
+from medical_ai.ml.pipelines.artifact_sync import sync_artifacts_to_s3
+from medical_ai.platform.observability.pipeline_logging import logger
 
 STATE_NAME = "Model Trainer"
 
 
-def _build_transformation_artifact(config_manager: ConfigurationManager) -> DataTransformationArtifact:
-    config = config_manager.get_data_transformation_config()
-    root_dir = config.root_dir
-    return DataTransformationArtifact(
-        train_dir=f"{root_dir}/train",
-        val_dir=f"{root_dir}/val",
-        test_dir=f"{root_dir}/test",
-        train_manifest_path=f"{root_dir}/train/manifest.csv",
-        val_manifest_path=f"{root_dir}/val/manifest.csv",
-        test_manifest_path=f"{root_dir}/test/manifest.csv",
-        message="Loaded transformation artifact from disk.",
-    )
+from medical_ai.ml.pipelines.artifacts import load_transformation_artifact as _build_transformation_artifact
 
 
 class ModelTrainerTrainingPipeline:
@@ -47,4 +34,4 @@ if __name__ == "__main__":
         logger.info(f">>>>>> Stage {STATE_NAME} completed <<<<<<\n\nx==========x")
     except Exception as e:
         logger.exception(e)
-        raise e
+        raise

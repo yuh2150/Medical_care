@@ -1,15 +1,15 @@
 import json
 from pathlib import Path
-from typing import Dict, List
 
 import pandas as pd
 
-from src.entity.artifact_entity import DataSchemaEnforcementArtifact
-from src.entity.config_entity import DataSchemaEnforcementConfig
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.entities import DataSchemaEnforcementConfig
+from medical_ai.ml.domain.artifacts import DataSchemaEnforcementArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
@@ -24,15 +24,15 @@ class DataSchemaEnforcer:
     def _normalize_series(values: pd.Series) -> pd.Series:
         return values.astype(str).str.strip()
 
-    def _validate_required_columns(self, df: pd.DataFrame) -> Dict:
+    def _validate_required_columns(self, df: pd.DataFrame) -> dict:
         missing_columns = [c for c in self.config.required_columns if c not in df.columns]
         return {
             "missing_columns": missing_columns,
             "schema_ok": len(missing_columns) == 0,
         }
 
-    def _validate_values(self, df: pd.DataFrame) -> Dict:
-        issues: Dict[str, List[str]] = {
+    def _validate_values(self, df: pd.DataFrame) -> dict:
+        issues: dict[str, list[str]] = {
             "invalid_labels": [],
             "invalid_sex": [],
             "invalid_age": [],
@@ -87,7 +87,7 @@ class DataSchemaEnforcer:
 
             payload = {
                 "input_metadata_path": str(input_path),
-                "row_count": int(len(df)),
+                "row_count": len(df),
                 "schema": schema_report,
                 "value_checks": value_report,
                 "strict": bool(self.config.strict),

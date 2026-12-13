@@ -1,9 +1,8 @@
 import json
 import math
 import os
-from dataclasses import asdict
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import torch
@@ -11,8 +10,15 @@ from PIL import Image
 from torchvision import transforms
 from transformers import ViTForImageClassification
 
-from src.entity.artifact_entity import ModelPredictionArtifact
-from src.entity.config_entity import ModelPredictionConfig
+from medical_ai.ml.config.entities import ModelPredictionConfig
+from medical_ai.ml.domain.artifacts import ModelPredictionArtifact
+from medical_ai.ml.infrastructure.image_preprocessing import (
+    build_evaluation_transforms,
+)
+from medical_ai.ml.infrastructure.image_preprocessing import (
+    extract_state_dict as _extract_state_dict,
+)
+
 from ...platform.observability.config import ObservabilitySettings
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.metrics import ObservabilityMetrics
@@ -29,23 +35,16 @@ def _resolve_device(device: str) -> torch.device:
     return torch.device(device)
 
 
-def _extract_state_dict(checkpoint: object) -> Dict:
-    if isinstance(checkpoint, dict):
-        for key in ["state_dict", "model_state_dict", "model", "model_state", "net", "net_state_dict"]:
-            state = checkpoint.get(key)
-            if isinstance(state, dict):
-                return state
-    return checkpoint  # type: ignore[return-value]
 
 
-def _select_prediction_label_column(df: pd.DataFrame) -> Optional[str]:
+def _select_prediction_label_column(df: pd.DataFrame) -> str | None:
     for name in ["pred_label", "label", "prediction", "pred_index"]:
         if name in df.columns:
             return name
     return None
 
 
-def _label_distribution(series: pd.Series, labels: Optional[List[str]] = None) -> Tuple[Dict[str, int], Dict[str, float]]:
+def _label_distribution(series: pd.Series, labels: list[str] | None = None) -> tuple[dict[str, int], dict[str, float]]:
     values = series.dropna().astype(str)
     counts = values.value_counts().to_dict()
     if labels:
@@ -57,7 +56,7 @@ def _label_distribution(series: pd.Series, labels: Optional[List[str]] = None) -
     return counts, {key: float(val) / total for key, val in counts.items()}
 
 
-def _compute_psi(reference: Dict[str, float], current: Dict[str, float], epsilon: float = 1e-6) -> float:
+def _compute_psi(reference: dict[str, float], current: dict[str, float], epsilon: float = 1e-6) -> float:
     keys = set(reference.keys()) | set(current.keys())
     psi = 0.0
     for key in keys:
@@ -76,7 +75,7 @@ class ModelPredictor:
         self.output_csv_path = Path(self.config.output_csv)
 
     @staticmethod
-    def _load_transforms_config(path: str) -> Dict:
+    def _load_transforms_config(path: str) -> dict:
         path_obj = Path(path)
         if path_obj.exists():
             with path_obj.open("r", encoding="utf-8") as f:
@@ -90,18 +89,7 @@ class ModelPredictor:
             "class_labels": [],
         }
 
-    @staticmethod
-    def _build_transforms(cfg: Dict) -> transforms.Compose:
-        size = cfg.get("image_size", [224, 224])
-        mean = cfg.get("normalization", {}).get("mean", [0.485, 0.456, 0.406])
-        std = cfg.get("normalization", {}).get("std", [0.229, 0.224, 0.225])
-        return transforms.Compose(
-            [
-                transforms.Resize(size),
-                transforms.ToTensor(),
-                transforms.Normalize(mean=mean, std=std),
-            ]
-        )
+    _build_transforms = staticmethod(build_evaluation_transforms)
 
     def _build_model(self, num_classes: int) -> ViTForImageClassification:
         model = ViTForImageClassification.from_pretrained(
@@ -112,7 +100,7 @@ class ModelPredictor:
         return model.to(self.device)
 
     @staticmethod
-    def _list_images(input_path: str, extensions: Sequence[str]) -> List[str]:
+    def _list_images(input_path: str, extensions: Sequence[str]) -> list[str]:
         path = Path(input_path)
         if path.is_file():
             return [str(path)]
@@ -120,7 +108,7 @@ class ModelPredictor:
             raise FileNotFoundError(f"Input path not found: {input_path}")
 
         ext_set = {ext.lower() for ext in extensions}
-        images: List[str] = []
+        images: list[str] = []
         for root, _, files in os.walk(path):
             for name in files:
                 lower = name.lower()
@@ -128,8 +116,8 @@ class ModelPredictor:
                     images.append(str(Path(root) / name))
         return sorted(images)
 
-    def _prepare_batch(self, image_paths: List[str], transform: transforms.Compose) -> torch.Tensor:
-        tensors: List[torch.Tensor] = []
+    def _prepare_batch(self, image_paths: list[str], transform: transforms.Compose) -> torch.Tensor:
+        tensors: list[torch.Tensor] = []
         for path in image_paths:
             with Image.open(path) as img:
                 img = img.convert("RGB")
@@ -171,7 +159,7 @@ class ModelPredictor:
                 unexpected_keys=getattr(incompatible, "unexpected_keys", []),
             )
 
-        records: List[Dict[str, object]] = []
+        records: list[dict[str, object]] = []
         batch_size = max(1, int(self.config.batch_size))
         top_k = max(1, int(self.config.top_k))
 
@@ -189,7 +177,7 @@ class ModelPredictor:
                 top_labels = [class_labels[int(k)] for k in top_indices[idx].tolist()]
                 top_scores_list = [float(s) for s in top_scores[idx].tolist()]
 
-                record: Dict[str, object] = {
+                record: dict[str, object] = {
                     "image_path": img_path,
                     "pred_index": pred_index,
                     "pred_label": pred_label,

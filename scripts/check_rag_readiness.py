@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 
 from medical_ai.rag.evaluation.clinical_review import assess_reviews
+from medical_ai.rag.evaluation.local_runtime import build_service
 from medical_ai.rag.evaluation.quality import evaluate_dataset, load_dataset
 from scripts.evaluate_rag_quality import FIXTURE
-from tests.rag.test_canonical_runtime import build_service
 
 ROOT = Path(__file__).resolve().parents[1]
 DATASET = FIXTURE.with_name("p1_9_quality_v2.json")

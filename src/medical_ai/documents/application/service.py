@@ -306,7 +306,7 @@ class MedicalDocumentAnalysisService:
                             source_reference=claim.source_reference,
                         )
                         decision = result.decisions[0] if result.decisions else None
-                    except Exception:  # noqa: BLE001 - unavailable evidence fails closed
+                    except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
                         decision = None
                 review = (
                     claim.extraction_status == "REVIEW_REQUIRED"

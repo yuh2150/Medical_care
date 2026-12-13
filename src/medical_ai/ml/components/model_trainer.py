@@ -2,7 +2,6 @@ import json
 import math
 import random
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -14,12 +13,13 @@ from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
 from torchvision import transforms
 from transformers import ViTForImageClassification
 
-from src.entity.artifact_entity import DataTransformationArtifact, ModelTrainerArtifact
-from src.entity.config_entity import ModelTrainerConfig
-from ..mlflow import log_artifacts, log_metrics, log_params, setup_mlflow
-from .model_trainer_dataset import HAM10000Dataset
+from medical_ai.ml.config.entities import ModelTrainerConfig
+from medical_ai.ml.domain.artifacts import DataTransformationArtifact, ModelTrainerArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params, setup_mlflow
+from .model_trainer_dataset import HAM10000Dataset
 
 logger = get_logger(__name__)
 
@@ -46,7 +46,7 @@ class ModelTrainer:
 		else:
 			torch.backends.cudnn.benchmark = True
 
-	def _load_transforms_config(self) -> Dict:
+	def _load_transforms_config(self) -> dict:
 		path = Path(self.config.transforms_config_path)
 		if path.exists():
 			with path.open("r", encoding="utf-8") as f:
@@ -61,13 +61,13 @@ class ModelTrainer:
 			"class_labels": [],
 		}
 
-	def _build_transforms(self, split: str, cfg: Dict) -> transforms.Compose:
+	def _build_transforms(self, split: str, cfg: dict) -> transforms.Compose:
 		size = cfg.get("image_size") or list(self.config.image_size)
 		mean = cfg.get("normalization", {}).get("mean", [0.485, 0.456, 0.406])
 		std = cfg.get("normalization", {}).get("std", [0.229, 0.224, 0.225])
 		aug_cfg = cfg.get("augmentation_by_split", {}).get(split, {})
 
-		ops: List = []
+		ops: list = []
 		if split == "train":
 			if aug_cfg.get("resized_crop", {}).get("enabled"):
 				scale = aug_cfg.get("resized_crop", {}).get("scale", [0.95, 1.05])
@@ -138,7 +138,7 @@ class ModelTrainer:
 		df["image_path"] = df["image_path"].astype(str)
 		return df
 
-	def _prepare_datasets(self, cfg: Dict):
+	def _prepare_datasets(self, cfg: dict):
 		train_df = self._load_split_manifest(self.data_artifact.train_dir)
 		val_df = self._load_split_manifest(self.data_artifact.val_dir)
 		test_df = self._load_split_manifest(self.data_artifact.test_dir)
@@ -156,7 +156,7 @@ class ModelTrainer:
 		return train_df, val_df, test_df, train_ds, val_ds, test_ds, class_labels, label_to_index, index_to_label
 
 	@staticmethod
-	def _compute_class_weights(labels: List[int], num_classes: int) -> torch.Tensor:
+	def _compute_class_weights(labels: list[int], num_classes: int) -> torch.Tensor:
 		counts = torch.zeros(num_classes, dtype=torch.float)
 		for label in labels:
 			counts[label] += 1
@@ -172,8 +172,8 @@ class ModelTrainer:
 		train_ds: Dataset,
 		val_ds: Dataset,
 		test_ds: Dataset,
-		label_to_index: Dict[str, int],
-	) -> Tuple[DataLoader, DataLoader, DataLoader, Optional[torch.Tensor]]:
+		label_to_index: dict[str, int],
+	) -> tuple[DataLoader, DataLoader, DataLoader, torch.Tensor | None]:
 		train_labels = [label_to_index[lbl] for lbl in train_df["label"].tolist()]
 		class_weights = None
 
@@ -243,7 +243,7 @@ class ModelTrainer:
 		return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
 	@staticmethod
-	def _update_metrics(outputs: torch.Tensor, targets: torch.Tensor, num_classes: int, tracker: Dict):
+	def _update_metrics(outputs: torch.Tensor, targets: torch.Tensor, num_classes: int, tracker: dict):
 		preds = outputs.argmax(dim=1)
 		tracker["correct"] += int((preds == targets).sum().item())
 		tracker["total"] += int(targets.numel())
@@ -254,7 +254,7 @@ class ModelTrainer:
 			tracker["class_correct"][c] += int((preds[class_mask] == c).sum().item())
 
 	@staticmethod
-	def _finalize_metrics(tracker: Dict) -> Dict[str, float]:
+	def _finalize_metrics(tracker: dict) -> dict[str, float]:
 		accuracy = tracker["correct"] / max(1, tracker["total"])
 		recalls = []
 		for total, correct in zip(tracker["class_total"], tracker["class_correct"]):
@@ -271,9 +271,9 @@ class ModelTrainer:
 		loader: DataLoader,
 		criterion: nn.Module,
 		optimizer: torch.optim.Optimizer,
-		scaler: Optional[GradScaler],
+		scaler: GradScaler | None,
 		epoch: int,
-	) -> Dict[str, float]:
+	) -> dict[str, float]:
 		model.train()
 		tracker = {
 			"correct": 0,
@@ -326,7 +326,7 @@ class ModelTrainer:
 		return metrics
 
 	@torch.no_grad()
-	def _evaluate(self, model: nn.Module, loader: DataLoader, criterion: nn.Module) -> Dict[str, float]:
+	def _evaluate(self, model: nn.Module, loader: DataLoader, criterion: nn.Module) -> dict[str, float]:
 		model.eval()
 		tracker = {
 			"correct": 0,
@@ -355,7 +355,7 @@ class ModelTrainer:
 		model: nn.Module,
 		optimizer: torch.optim.Optimizer,
 		scheduler,
-		scaler: Optional[GradScaler],
+		scaler: GradScaler | None,
 		epoch: int,
 		best_score: float,
 	):
@@ -370,7 +370,7 @@ class ModelTrainer:
 		torch.save(payload, self.checkpoint_path)
 		torch.save(model.state_dict(), self.last_model_path)
 
-	def _load_checkpoint(self, model: nn.Module, optimizer: torch.optim.Optimizer, scheduler, scaler: Optional[GradScaler]):
+	def _load_checkpoint(self, model: nn.Module, optimizer: torch.optim.Optimizer, scheduler, scaler: GradScaler | None):
 		if not self.checkpoint_path.exists():
 			return 0, -1.0
 		payload = torch.load(self.checkpoint_path, map_location=self.device, weights_only=True)
@@ -383,12 +383,12 @@ class ModelTrainer:
 		return int(payload.get("epoch", 0)) + 1, float(payload.get("best_score", -1.0))
 
 	@torch.no_grad()
-	def _collect_predictions(self, model: nn.Module, loader: DataLoader) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+	def _collect_predictions(self, model: nn.Module, loader: DataLoader) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
 		model.eval()
-		all_targets: List[int] = []
-		all_preds: List[int] = []
-		all_probs: List[float] = []
-		all_indices: List[int] = []
+		all_targets: list[int] = []
+		all_preds: list[int] = []
+		all_probs: list[float] = []
+		all_indices: list[int] = []
 
 		for batch in loader:
 			images, targets, indices = self._unpack_batch(batch)
@@ -499,7 +499,7 @@ class ModelTrainer:
 						},
 					)
 
-			history: Dict[str, List[Dict[str, float]]] = {
+			history: dict[str, list[dict[str, float]]] = {
 				"train": [],
 				"val": [],
 			}
@@ -669,7 +669,7 @@ class ModelTrainer:
 							registered_model_name=self.config.model_name,
 						)
 						logged_model_artifact_path = "model"
-					except Exception as exc:  # noqa: BLE001
+					except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
 						logger.warning("mlflow_log_model_failed", error=str(exc))
 		except Exception:
 			logger.exception("training_failed")

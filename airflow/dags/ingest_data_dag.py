@@ -7,6 +7,7 @@ from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import get_current_context
 
 from airflow import DAG
+from medical_ai.orchestration.airflow.logging_utils import log_task_failure
 from medical_ai.rag.orchestration.airflow_tasks import (
     emit_summary_metrics,
     index_task,
@@ -15,7 +16,6 @@ from medical_ai.rag.orchestration.airflow_tasks import (
     resolve_ingestion_request,
     resolve_source_task,
 )
-from src.airflow_tasks.logging_utils import log_task_failure
 
 default_args = {
     "owner": "airflow",

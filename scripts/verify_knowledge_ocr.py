@@ -91,7 +91,7 @@ def main() -> None:
         )
         status = "COMPLETED"
         blockers = []
-    except Exception as exc:  # noqa: BLE001 - record actual optional-engine failure, never fabricate OCR output
+    except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
         provenance.update(exception=type(exc).__name__, reason=str(exc)[:600])
         status, blockers = "BLOCKED", ["Actual OCR engine dependency or model unavailable"]
     evidence = output / "result.json"

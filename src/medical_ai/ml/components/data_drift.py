@@ -1,24 +1,24 @@
 import json
 from pathlib import Path
-from typing import Dict, Optional
 
 import pandas as pd
 
-from src.entity.artifact_entity import DataDriftArtifact
-from src.entity.config_entity import DataDriftConfig
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.entities import DataDriftConfig
+from medical_ai.ml.domain.artifacts import DataDriftArtifact
+
 from ...platform.observability.config import ObservabilitySettings
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.metrics import ObservabilityMetrics
 from ...platform.observability.tracing import trace_function
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 _settings = ObservabilitySettings()
 _metrics = ObservabilityMetrics(namespace=_settings.service_name.replace("-", "_"))
 
 
-def _compute_drift_share(report_dict: Dict) -> float:
+def _compute_drift_share(report_dict: dict) -> float:
     for metric in report_dict.get("metrics", []):
         result = metric.get("result", {})
         if "drifted_columns_share" in result:
@@ -86,8 +86,8 @@ class DataDriftDetector:
                 payload = {
                     "status": "skipped",
                     "reason": "not_enough_rows",
-                    "reference_rows": int(len(ref_df)),
-                    "current_rows": int(len(cur_df)),
+                    "reference_rows": len(ref_df),
+                    "current_rows": len(cur_df),
                     "min_rows": int(self.config.min_rows),
                 }
                 Path(self.config.report_json).write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -127,7 +127,7 @@ class DataDriftDetector:
             try:
                 from evidently.metric_preset import DataDriftPreset
                 from evidently.report import Report
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                 logger.warning("evidently_unavailable", error=str(exc))
                 payload = {
                     "status": "skipped",

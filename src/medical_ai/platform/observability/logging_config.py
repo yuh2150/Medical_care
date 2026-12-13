@@ -1,10 +1,10 @@
 """Structured logging with trace/span/request correlation."""
 
-from contextvars import ContextVar
 import json
 import logging
 import sys
-from typing import Any, Dict, Optional
+from contextvars import ContextVar
+from typing import Any
 
 import structlog
 from opentelemetry import trace
@@ -13,11 +13,11 @@ from structlog.stdlib import ProcessorFormatter
 from .config import ObservabilitySettings
 
 # Context variables for request-scoped data
-_request_id_ctx: ContextVar[Optional[str]] = ContextVar("request_id", default=None)
-_service_name_ctx: ContextVar[Optional[str]] = ContextVar("service_name", default=None)
+_request_id_ctx: ContextVar[str | None] = ContextVar("request_id", default=None)
+_service_name_ctx: ContextVar[str | None] = ContextVar("service_name", default=None)
 
 
-def _current_trace_context() -> Dict[str, Optional[str]]:
+def _current_trace_context() -> dict[str, str | None]:
     span = trace.get_current_span()
     span_context = span.get_span_context() if span else None
     if span_context and span_context.is_valid:
@@ -28,14 +28,14 @@ def _current_trace_context() -> Dict[str, Optional[str]]:
     return {"trace_id": None, "span_id": None}
 
 
-def _inject_trace_context(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def _inject_trace_context(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     ctx = _current_trace_context()
     event_dict.setdefault("trace_id", ctx["trace_id"])
     event_dict.setdefault("span_id", ctx["span_id"])
     return event_dict
 
 
-def _inject_request_context(logger: Any, method_name: str, event_dict: Dict[str, Any]) -> Dict[str, Any]:
+def _inject_request_context(logger: Any, method_name: str, event_dict: dict[str, Any]) -> dict[str, Any]:
     req_id = _request_id_ctx.get()
     if req_id:
         event_dict.setdefault("request_id", req_id)
@@ -57,7 +57,7 @@ def _json_renderer(settings: ObservabilitySettings):
     return _render
 
 
-def setup_logging(settings: Optional[ObservabilitySettings] = None):
+def setup_logging(settings: ObservabilitySettings | None = None):
     """Configure structured JSON logging with OTEL correlation."""
 
     settings = settings or ObservabilitySettings()
@@ -107,7 +107,7 @@ def setup_logging(settings: Optional[ObservabilitySettings] = None):
     return structlog.get_logger()
 
 
-def bind_request_context(request_id: Optional[str] = None, **extra: Any):
+def bind_request_context(request_id: str | None = None, **extra: Any):
     if request_id:
         _request_id_ctx.set(request_id)
         structlog.contextvars.bind_contextvars(request_id=request_id)
@@ -133,5 +133,5 @@ def clear_request_context():
     _request_id_ctx.set(None)
 
 
-def get_logger(name: Optional[str] = None):
+def get_logger(name: str | None = None):
     return structlog.get_logger(name) if name else structlog.get_logger()

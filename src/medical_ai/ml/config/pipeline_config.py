@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
 
 class PipelineSection(BaseModel):
@@ -24,10 +24,10 @@ class PipelineConfig(BaseModel):
     model_deployment: PipelineSection
     model_prediction: PipelineSection
 
-    data_schema_enforcement: Optional[PipelineSection] = None
-    data_drift: Optional[PipelineSection] = None
-    data_lineage: Optional[PipelineSection] = None
+    data_schema_enforcement: PipelineSection | None = None
+    data_drift: PipelineSection | None = None
+    data_lineage: PipelineSection | None = None
 
     @classmethod
-    def from_dict(cls, payload: Dict[str, Any]) -> "PipelineConfig":
+    def from_dict(cls, payload: dict[str, Any]) -> PipelineConfig:
         return cls.model_validate(payload)

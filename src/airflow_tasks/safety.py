@@ -1,12 +1,5 @@
-"""Execution gates are checked before importing any ML components or contacting stores."""
-import os
+"""Compatibility alias; implementation lives in medical_ai.orchestration.airflow.safety."""
+import sys
+from importlib import import_module
 
-
-def require_training_enabled():
-    if os.getenv('MEDICALCARE_TRAINING_ENABLED', 'false').lower() != 'true':
-        raise RuntimeError('Training execution is disabled; no pipeline stage was started')
-
-
-def require_ingestion_enabled():
-    if os.getenv('MEDICALCARE_RAG_INGESTION_ENABLED', 'false').lower() != 'true':
-        raise RuntimeError('RAG ingestion execution is disabled; no document was uploaded')
+sys.modules[__name__] = import_module("medical_ai.orchestration.airflow.safety")

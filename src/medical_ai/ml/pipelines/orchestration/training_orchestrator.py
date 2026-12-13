@@ -1,14 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict
 
-from src.core.result import StageResult
-from src.services.data.ingestion_service import DataIngestionService
-from src.services.data.transformation_service import DataTransformationService
-from src.services.data.validation_service import DataValidationService
-from src.services.model.evaluator_service import ModelEvaluatorService
-from src.services.model.trainer_service import ModelTrainerService
+from medical_ai.core.result import StageResult
+from medical_ai.ml.services.data.ingestion_service import DataIngestionService
+from medical_ai.ml.services.data.transformation_service import DataTransformationService
+from medical_ai.ml.services.data.validation_service import DataValidationService
+from medical_ai.ml.services.model.evaluator_service import ModelEvaluatorService
+from medical_ai.ml.services.model.trainer_service import ModelTrainerService
 
 
 @dataclass(slots=True)
@@ -26,8 +25,8 @@ class TrainingPipelineOrchestrator:
     def __init__(self, services: TrainingPipelineServices):
         self.services = services
 
-    def run(self) -> Dict[str, StageResult[dict]]:
-        outputs: Dict[str, StageResult[dict]] = {}
+    def run(self) -> dict[str, StageResult[dict]]:
+        outputs: dict[str, StageResult[dict]] = {}
         outputs["ingestion"] = self.services.ingestion.run()
         outputs["validation"] = self.services.validation.run()
         outputs["transformation"] = self.services.transformation.run()

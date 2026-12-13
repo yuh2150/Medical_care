@@ -1,22 +1,23 @@
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any
 
 import pandas as pd
 from PIL import Image, UnidentifiedImageError
 
-from src.entity.artifact_entity import DataIngestionArtifact, DataValidationArtifact
-from src.entity.config_entity import DataValidationConfig
-from ..mlflow import log_artifacts, log_metrics, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.artifacts import get_local_artifacts_root
+from medical_ai.ml.config.entities import DataValidationConfig
+from medical_ai.ml.domain.artifacts import DataIngestionArtifact, DataValidationArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
-from src.utils.artifacts_root import get_local_artifacts_root
+from ..mlflow import log_artifacts, log_metrics, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
-VALID_HAM10000_LABELS: Set[str] = {"akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"}
+VALID_HAM10000_LABELS: set[str] = {"akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"}
 
 
 class DataValidation:
@@ -29,8 +30,8 @@ class DataValidation:
         Path(self.config.root_dir).mkdir(parents=True, exist_ok=True)
 
     @staticmethod
-    def _collect_image_index(image_dir: str, extensions: Tuple[str, ...]) -> Dict[str, str]:
-        index: Dict[str, str] = {}
+    def _collect_image_index(image_dir: str, extensions: tuple[str, ...]) -> dict[str, str]:
+        index: dict[str, str] = {}
         if not os.path.isdir(image_dir):
             return index
         for fname in os.listdir(image_dir):
@@ -45,7 +46,7 @@ class DataValidation:
         return values.astype(str).str.strip()
 
     @trace_function("validate_metadata")
-    def _validate_metadata_schema(self, df: pd.DataFrame) -> Dict:
+    def _validate_metadata_schema(self, df: pd.DataFrame) -> dict:
         missing_columns = [c for c in self.config.required_columns if c not in df.columns]
         num_missing_by_column = {col: int(df[col].isna().sum()) for col in df.columns}
         schema_ok = len(missing_columns) == 0
@@ -56,7 +57,7 @@ class DataValidation:
         }
 
     @trace_function("validate_critical_fields")
-    def _validate_critical_fields(self, df: pd.DataFrame) -> Dict[str, Any]:
+    def _validate_critical_fields(self, df: pd.DataFrame) -> dict[str, Any]:
         image_id_raw = self._normalize_series(df["image_id"]) if "image_id" in df.columns else pd.Series(dtype=str)
         dx_raw = self._normalize_series(df["dx"]) if "dx" in df.columns else pd.Series(dtype=str)
 
@@ -69,7 +70,7 @@ class DataValidation:
         }
 
     @trace_function("validate_labels")
-    def _validate_labels(self, df: pd.DataFrame) -> Dict[str, Any]:
+    def _validate_labels(self, df: pd.DataFrame) -> dict[str, Any]:
         if "dx" not in df.columns:
             return {
                 "valid_labels": sorted(VALID_HAM10000_LABELS),
@@ -96,7 +97,7 @@ class DataValidation:
         }
 
     @trace_function("validate_duplicates")
-    def _validate_duplicates(self, df: pd.DataFrame) -> Dict[str, Any]:
+    def _validate_duplicates(self, df: pd.DataFrame) -> dict[str, Any]:
         if "image_id" not in df.columns:
             return {
                 "duplicate_image_id_count": -1,
@@ -109,12 +110,12 @@ class DataValidation:
         duplicate_ids = sorted(non_empty_image_ids[dup_mask].unique().tolist())
 
         return {
-            "duplicate_image_id_count": int(len(duplicate_ids)),
+            "duplicate_image_id_count": len(duplicate_ids),
             "duplicate_image_ids_sample": duplicate_ids[:50],
         }
 
     @trace_function("validate_images")
-    def _validate_images(self, df: pd.DataFrame) -> Dict[str, Any]:
+    def _validate_images(self, df: pd.DataFrame) -> dict[str, Any]:
         if "image_id" not in df.columns:
             return {
                 "num_images_expected": 0,
@@ -147,10 +148,10 @@ class DataValidation:
                 missing.append(img_id)
 
         zero_byte_files = 0
-        unreadable_files: List[str] = []
-        invalid_dimensions: List[str] = []
-        widths: List[int] = []
-        heights: List[int] = []
+        unreadable_files: list[str] = []
+        invalid_dimensions: list[str] = []
+        widths: list[int] = []
+        heights: list[int] = []
 
         for img_id in found:
             img_path = image_index[img_id]
@@ -176,9 +177,9 @@ class DataValidation:
             "num_images_missing": len(missing),
             "missing_image_ids_sample": missing[:50],
             "zero_byte_files_count": int(zero_byte_files),
-            "unreadable_files_count": int(len(unreadable_files)),
+            "unreadable_files_count": len(unreadable_files),
             "unreadable_files_sample": unreadable_files[:50],
-            "invalid_dimension_count": int(len(invalid_dimensions)),
+            "invalid_dimension_count": len(invalid_dimensions),
             "invalid_dimension_sample": invalid_dimensions[:50],
             "image_width_min": min(widths) if widths else None,
             "image_width_max": max(widths) if widths else None,
@@ -187,7 +188,7 @@ class DataValidation:
         }
 
     @trace_function("validate_split_leakage")
-    def _validate_split_leakage(self) -> Dict[str, Any]:
+    def _validate_split_leakage(self) -> dict[str, Any]:
         root = get_local_artifacts_root()
         train_manifest = root / "data_transformation/train/manifest.csv"
         val_manifest = root / "data_transformation/val/manifest.csv"
@@ -205,8 +206,8 @@ class DataValidation:
                 "split_leakage_image_ids_sample": [],
             }
 
-        split_ids: Dict[str, Set[str]] = {}
-        split_groups: Dict[str, Set[str]] = {}
+        split_ids: dict[str, set[str]] = {}
+        split_groups: dict[str, set[str]] = {}
         for split, path in manifests.items():
             frame = pd.read_csv(path)
             if "image_id" in frame.columns:
@@ -237,9 +238,9 @@ class DataValidation:
         leakage_sorted = sorted(leakage_ids)
         return {
             "split_leakage_checked": True,
-            "split_leakage_count": int(len(leakage_sorted)),
+            "split_leakage_count": len(leakage_sorted),
             "split_leakage_image_ids_sample": leakage_sorted[:50],
-            "split_leakage_group_count": int(len(group_leakage_ids)),
+            "split_leakage_group_count": len(group_leakage_ids),
             "split_leakage_group_ids_sample": sorted(group_leakage_ids)[:50],
         }
 
@@ -284,7 +285,7 @@ class DataValidation:
                 else None
             )
 
-            failure_reasons: List[str] = []
+            failure_reasons: list[str] = []
             if not schema_report["schema_ok"]:
                 failure_reasons.append("Missing required metadata columns")
             if critical_report["missing_image_id_count"] not in (0, -1):
@@ -316,7 +317,7 @@ class DataValidation:
                     self.ingestion_artifact.image_part_1_dir,
                     self.ingestion_artifact.image_part_2_dir,
                 ],
-                "num_rows": int(len(df)),
+                "num_rows": len(df),
                 **schema_report,
                 **critical_report,
                 **labels_report,
@@ -370,7 +371,7 @@ class DataValidation:
             return DataValidationArtifact(
                 metadata_csv_path=metadata_path,
                 report_file_path=str(report_path),
-                num_rows=int(len(df)),
+                num_rows=len(df),
                 num_missing_by_column=schema_report["num_missing_by_column"],
                 num_images_expected=image_report["num_images_expected"],
                 num_images_found=image_report["num_images_found"],

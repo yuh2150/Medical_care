@@ -70,7 +70,7 @@ class ToolRegistry:
                         error_code="timeout",
                         attempts=attempt,
                     )
-                except Exception:  # noqa: BLE001 - provider details must not escape the tool boundary
+                except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
                     if attempt == max_attempts:
                         return ToolResult(
                             tool_name=tool_name,

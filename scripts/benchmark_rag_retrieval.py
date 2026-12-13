@@ -10,8 +10,8 @@ import time
 
 from medical_ai.rag.application.retrieval import HybridRetriever
 from medical_ai.rag.domain.models import RetrievalCandidate
+from medical_ai.rag.evaluation.local_runtime import build_service
 from medical_ai.rag.infrastructure.retrieval.qdrant_index import QdrantDenseRetriever
-from tests.rag.test_canonical_runtime import build_service
 
 
 class SyntheticSparse:

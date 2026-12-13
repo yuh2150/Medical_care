@@ -21,7 +21,7 @@ class WebSearchTool:
             results = self._search.search(query=request.message, max_results=self._max_results)
         except TimeoutError:
             return ToolResult(tool_name=self.name, status="failed", data={"reason": "Search timeout"}, error_code="timeout")
-        except Exception:  # noqa: BLE001 - external adapters fail closed without leaking details
+        except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
             return ToolResult(tool_name=self.name, status="failed", data={"reason": "Search dependency failed"}, error_code="dependency_error")
         citations = [CitationReference(document_id=item["url"], chunk_id=item["url"], source_uri=item["url"], source_name=item["title"], score=0.0) for item in results]
         return ToolResult(tool_name=self.name, status="success", data={"results": results, "untrusted": True}, citations=citations)

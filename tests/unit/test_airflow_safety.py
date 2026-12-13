@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -91,5 +92,7 @@ def test_safety_module_has_no_ml_imports_in_fresh_process():
     import subprocess
     result = subprocess.run([sys.executable, '-c',
         "import sys; from src.airflow_tasks import tasks; assert 'torch' not in sys.modules; assert 'mlflow' not in sys.modules"],
-        cwd=Path(__file__).resolve().parents[2], capture_output=True, check=False)
+        cwd=Path(__file__).resolve().parents[2], capture_output=True, check=False,
+        env={**os.environ, 'PYTHONPATH': str(Path(__file__).resolve().parents[2] / 'src')
+             + os.pathsep + str(Path(__file__).resolve().parents[2])})
     assert result.returncode == 0

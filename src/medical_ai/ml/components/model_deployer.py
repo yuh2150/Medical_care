@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
-from typing import Optional
 
-from src.entity.artifact_entity import ModelDeploymentArtifact
-from src.entity.config_entity import ModelDeploymentConfig
-from ..mlflow import get_mlflow_client, log_params
-from ..mlflow.run_lifecycle import managed_run
+from medical_ai.ml.config.entities import ModelDeploymentConfig
+from medical_ai.ml.domain.artifacts import ModelDeploymentArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import get_mlflow_client, log_params
+from ..mlflow.run_lifecycle import managed_run
 
 logger = get_logger(__name__)
 
@@ -99,7 +99,7 @@ class ModelDeployer:
             elif self.config.target == "kserve":
                 manifest_path = self._write_kserve_manifest(model_uri)
             else:
-                raise ValueError("Unsupported deployment target: %s" % self.config.target)
+                raise ValueError(f"Unsupported deployment target: {self.config.target}")
 
             payload = {
                 "target": self.config.target,

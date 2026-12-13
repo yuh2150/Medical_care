@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from langgraph.graph import END, START, StateGraph
 
+from medical_ai.agents.graph.edges import route_after_aggregate
 from medical_ai.agents.graph.nodes import (
     aggregate_results,
     apply_clinical_policy,
@@ -9,7 +10,6 @@ from medical_ai.agents.graph.nodes import (
     classify_intent,
     dispatch_step,
     execute_specialist,
-    route_after_aggregate,
 )
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy

@@ -9,7 +9,6 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 from openpyxl.worksheet.table import Table, TableStyleInfo
 
-
 HEADERS = [
     "ID", "Phase", "Area", "Task", "File/Module", "Problem",
     "Action Required", "Priority", "Severity", "Dependency", "Owner",

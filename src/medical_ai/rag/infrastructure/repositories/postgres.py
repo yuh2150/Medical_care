@@ -95,6 +95,16 @@ class RagRetirementRow(RagBase):
     reason_code: Mapped[str] = mapped_column(String(64))
 
 
+class RagManagedDeletionRow(RagBase):
+    __tablename__ = "rag_managed_deletions"
+
+    # Uploads can be deleted before rag_documents exists. No document FK here.
+    document_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), index=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime())
+    actor_id: Mapped[str] = mapped_column(String(255))
+
+
 class RagLifecycleAuditRow(RagBase):
     __tablename__ = "rag_lifecycle_audit"
 
@@ -214,6 +224,9 @@ class PostgresDocumentRepository(DocumentRepositoryPort):
                 tenant_id, source_name, source_hash,
             ):
                 return "conflict", None
+            if (session.get(RagRetirementRow, document_id) is not None
+                    or session.get(RagManagedDeletionRow, document_id) is not None):
+                return "retired", None
             if row.pipeline_version != pipeline_version:
                 return "version_conflict", None
             if (promotion_mode == "auto" and source.current_document_id
@@ -272,6 +285,8 @@ class PostgresDocumentRepository(DocumentRepositoryPort):
             source = session.get(RagSourceRow, (document.tenant_id, document.source_name), with_for_update=True)
             row = session.get(RagIngestRow, document.document_id, with_for_update=True)
             if source is None or row is None or row.run_token != token or row.status != "processing" or row.tenant_id != document.tenant_id:
+                return False
+            if session.get(RagManagedDeletionRow, document.document_id) is not None:
                 return False
             if row.promotion_mode == "auto" and source.current_document_id != row.expected_current_id:
                 row.status = "failed"
@@ -527,6 +542,50 @@ class PostgresDocumentRepository(DocumentRepositoryPort):
             row.error_code = "ReconciliationRepair"
             row.updated_at = _now()
             return True
+
+    def retire_managed(self, *, tenant_id: str, document_id: str, actor_id: str) -> None:
+        """Fence retrieval and future ingestion before deleting external artifacts.
+
+        Retain immutable metadata/audit rows as a tombstone. This operation is
+        idempotent so a failed vector/object cleanup can safely be retried.
+        """
+        with self._sessions.begin() as session:
+            ingest = session.get(RagIngestRow, document_id)
+            if ingest is not None:
+                if ingest.tenant_id != tenant_id:
+                    raise PermissionError("Document tenant mismatch")
+                source = session.get(RagSourceRow, (tenant_id, ingest.source_name), with_for_update=True)
+                ingest = session.get(RagIngestRow, document_id, with_for_update=True)
+                if ingest.status == "processing" and ingest.lease_expires_at and ingest.lease_expires_at > _now():
+                    raise ValueError("Ingestion is still running")
+                if ingest.status == "processing":
+                    ingest.status = "failed"
+                    ingest.run_token = None
+                    ingest.lease_expires_at = None
+                    ingest.error_code = "ManagedDocumentDeleted"
+                    ingest.updated_at = _now()
+                if source and source.current_document_id == document_id:
+                    source.current_document_id = None
+                    source.revision += 1
+            existing = session.get(RagManagedDeletionRow, document_id)
+            if existing is not None:
+                if existing.tenant_id != tenant_id:
+                    raise PermissionError("Document tenant mismatch")
+                return
+            session.add(RagManagedDeletionRow(document_id=document_id, tenant_id=tenant_id,
+                deleted_at=_now(), actor_id=actor_id))
+            if (session.get(RagDocumentRow, document_id) is not None
+                    and session.get(RagRetirementRow, document_id) is None):
+                session.add(RagRetirementRow(document_id=document_id, tenant_id=tenant_id,
+                    retired_at=_now(), actor_id=actor_id, reason_code="admin_document_delete"))
+            session.add(RagLifecycleAuditRow(audit_id=str(uuid.uuid4()), tenant_id=tenant_id,
+                document_id=document_id, action="delete_managed", actor_id=actor_id,
+                occurred_at=_now(), detail_code="retrieval_fenced"))
+
+    def is_managed_deleted(self, *, tenant_id: str, document_id: str) -> bool:
+        with self._sessions() as session:
+            row = session.get(RagManagedDeletionRow, document_id)
+            return row is not None and row.tenant_id == tenant_id
 
     def transition_governance(
         self,

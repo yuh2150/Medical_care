@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -30,7 +30,7 @@ class PostgresMetadataStore(MetadataStore):
         with self.engine.begin() as conn:
             conn.execute(text(ddl))
 
-    def put(self, namespace: str, key: str, payload: Dict[str, Any]) -> None:
+    def put(self, namespace: str, key: str, payload: dict[str, Any]) -> None:
         sql = f"""
         INSERT INTO {self.table_name}(namespace, key, payload, updated_at)
         VALUES (:namespace, :key, CAST(:payload AS JSONB), NOW())
@@ -43,7 +43,7 @@ class PostgresMetadataStore(MetadataStore):
                 {"namespace": namespace, "key": key, "payload": json.dumps(payload)},
             )
 
-    def get(self, namespace: str, key: str) -> Optional[Dict[str, Any]]:
+    def get(self, namespace: str, key: str) -> dict[str, Any] | None:
         sql = f"SELECT payload FROM {self.table_name} WHERE namespace=:namespace AND key=:key"
         with self.engine.begin() as conn:
             row = conn.execute(text(sql), {"namespace": namespace, "key": key}).fetchone()

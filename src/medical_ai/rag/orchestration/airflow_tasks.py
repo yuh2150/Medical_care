@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from src.airflow_tasks.safety import require_ingestion_enabled
+from medical_ai.orchestration.airflow.safety import require_ingestion_enabled
 
 
 def resolve_ingestion_request(params: dict[str, Any] | None) -> dict[str, Any]:

@@ -1,14 +1,13 @@
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Dict, List, Optional
 
 
-def _iso(ts_ms: Optional[int]) -> Optional[str]:
+def _iso(ts_ms: int | None) -> str | None:
     if ts_ms is None:
         return None
-    return datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(ts_ms / 1000.0, tz=UTC).isoformat()
 
 
 def _safe_import_mlflow():
@@ -28,7 +27,7 @@ def _collect_runs(client, experiment_id: str, max_results: int):
     )
 
 
-def _collect_keys(runs, field: str) -> List[str]:
+def _collect_keys(runs, field: str) -> list[str]:
     keys = set()
     for run in runs:
         data = getattr(run.data, field, {}) or {}
@@ -36,7 +35,7 @@ def _collect_keys(runs, field: str) -> List[str]:
     return sorted(keys)
 
 
-def _build_summary(mlflow, tracking_uri: Optional[str], max_runs: int, name_filter: Optional[str], include_deleted: bool):
+def _build_summary(mlflow, tracking_uri: str | None, max_runs: int, name_filter: str | None, include_deleted: bool):
     if tracking_uri:
         mlflow.set_tracking_uri(tracking_uri)
 
@@ -50,7 +49,7 @@ def _build_summary(mlflow, tracking_uri: Optional[str], max_runs: int, name_filt
 
     payload = {
         "tracking_uri": mlflow.get_tracking_uri(),
-        "generated_at": datetime.now(tz=timezone.utc).isoformat(),
+        "generated_at": datetime.now(tz=UTC).isoformat(),
         "experiment_count": len(experiments),
         "experiments": [],
     }
@@ -58,7 +57,7 @@ def _build_summary(mlflow, tracking_uri: Optional[str], max_runs: int, name_filt
     for exp in experiments:
         runs = _collect_runs(client, exp.experiment_id, max_runs)
         last_run = runs[0] if runs else None
-        exp_payload: Dict[str, object] = {
+        exp_payload: dict[str, object] = {
             "experiment_id": exp.experiment_id,
             "name": exp.name,
             "artifact_location": exp.artifact_location,
@@ -76,8 +75,8 @@ def _build_summary(mlflow, tracking_uri: Optional[str], max_runs: int, name_filt
     return payload
 
 
-def _render_markdown(summary: Dict[str, object]) -> str:
-    lines: List[str] = []
+def _render_markdown(summary: dict[str, object]) -> str:
+    lines: list[str] = []
     lines.append("# MLflow Tracking Summary")
     lines.append("")
     lines.append(f"Tracking URI: {summary.get('tracking_uri')}")

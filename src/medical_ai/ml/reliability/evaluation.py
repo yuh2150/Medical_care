@@ -25,7 +25,8 @@ def evaluate_classification(logits: np.ndarray, labels: np.ndarray, *, temperatu
         "macro_f1": float(f1_score(labels, predictions, average="macro", zero_division=0)),
         "balanced_accuracy": float(balanced_accuracy_score(labels, predictions)),
         "macro_auroc_ovr": float(
-            roc_auc_score(labels, probs, multi_class="ovr", average="macro")
+            roc_auc_score(labels, probs[:, 1]) if probs.shape[1] == 2
+            else roc_auc_score(labels, probs, multi_class="ovr", average="macro")
         ),
         "confusion_matrix": matrix.tolist(),
         "per_class": per_class,

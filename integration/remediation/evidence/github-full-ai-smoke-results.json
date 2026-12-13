@@ -1,0 +1,18 @@
+{
+  "liveness": true,
+  "metrics": true,
+  "unauthenticated_inference_denied": true,
+  "legacy_train_retired": true,
+  "internal_train_disabled": true,
+  "model_promotion_disabled": true,
+  "missing_model_readiness": "503",
+  "full_api_routes_present": true,
+  "non_root": true,
+  "torch": "2.14.0+cpu",
+  "torchvision": "0.29.0+cpu",
+  "cuda": null,
+  "training_executed": false,
+  "clinical_enabled": false,
+  "production_deployed": false,
+  "image_id": "sha256:1401668f9e1ab785a94b43cc2406bb732ab556a3c08b3863b4cec22c9afef005"
+}

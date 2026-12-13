@@ -1,0 +1,8 @@
+services:
+  api:
+    env_file:
+      - ${RAG_DEMO_RUNTIME_DIR:?Prepare demo staging}/core.env
+      - ${RAG_DEMO_RUNTIME_DIR:?Prepare demo staging}/documents-core.env
+  gateway:
+    volumes:
+      - ../../.cache/litellm-staging/nginx.conf:/etc/nginx/conf.d/default.conf:ro

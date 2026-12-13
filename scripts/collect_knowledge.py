@@ -102,7 +102,7 @@ def main() -> None:
             prior.write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
             records.append(meta)
             print(f"Collected {source.source_id}: {len(text)} chars, draft", flush=True)
-        except Exception as exc:  # noqa: BLE001 - isolate a failed publisher; retain blocker and continue the collection
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             blocked.append({"source_id": source.source_id, "exception": type(exc).__name__, "reason": str(exc)[:300]})
             print(f"Blocked {source.source_id}: {type(exc).__name__}", flush=True)
     manifest = root / "manifest.json"

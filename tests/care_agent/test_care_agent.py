@@ -9,11 +9,14 @@ import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
 
+from medical_ai.agents.domain.chat import REQUIRED, ChatRequest, ToolCall, ToolName
+from medical_ai.agents.domain.errors import AgentError as CoreError
+from medical_ai.agents.domain.identity import Actor
+from medical_ai.agents.graph.workflow import ConversationWorkflow
+from medical_ai.agents.memory.conversation_store import ConversationStore
+from medical_ai.agents.tools.catalog import FIELDS
 from medical_ai.care_agent.api import create_app
-from medical_ai.care_agent.backend import Actor, CoreClient, CoreError
-from medical_ai.care_agent.schemas import REQUIRED, ChatRequest, ToolCall, ToolName
-from medical_ai.care_agent.service import FIELDS, Supervisor
-from medical_ai.care_agent.store import StateStore
+from medical_ai.care_agent.backend import CoreClient
 
 A, B, PLAN, DOCTOR, APPT = (str(i) * 24 for i in range(1, 6))
 
@@ -47,6 +50,11 @@ def rig(tmp_path):
             return httpx.Response(options["failure"], json={"private": "never expose"})
         if tool == "check_availability":
             data = {"planId": PLAN, "availableSlots": options["slots"]}
+        elif tool == "search_doctors":
+            data = {"data": [{"_id": DOCTOR, "name": "Bác sĩ An"}], "total": 1}
+        elif tool == "recommend_specialty":
+            data = {"specialties": {"data": [{"_id": B, "name": "Thần kinh"}]},
+                    "recommendations": [], "requiresClinicianReview": True}
         elif tool in {"triage_patient", "check_red_flags"}:
             data = {
                 "urgency": "emergency"
@@ -61,8 +69,8 @@ def rig(tmp_path):
         return httpx.Response(200, json={"success": True, "data": data})
 
     core = CoreClient("https://core.test", client=httpx.Client(transport=httpx.MockTransport(transport)))
-    store = StateStore(str(tmp_path / "state.db"), Fernet.generate_key().decode())
-    service = Supervisor(core, store)
+    store = ConversationStore(str(tmp_path / "state.db"), Fernet.generate_key().decode())
+    service = ConversationWorkflow(core, store)
     with TestClient(create_app(service)) as client:
         client.headers["Authorization"] = "Bearer valid"
         yield client, service, calls, options
@@ -355,17 +363,230 @@ def test_specialist_cannot_use_another_specialists_tools(rig):
 
 def test_plain_doctor_search_does_not_filter_by_the_intent_words():
     actor = Actor(A, "customer")
-    assert Supervisor.route("Tìm bác sĩ", actor).arguments.query is None
-    assert Supervisor.route("Tìm bác sĩ Nguyễn", actor).arguments.query == "Nguyễn"
+    assert ConversationWorkflow.route("Tìm bác sĩ", actor).arguments.query is None
+    assert ConversationWorkflow.route("Tìm bác sĩ Nguyễn", actor).arguments.query == "Nguyễn"
+
+
+class ScriptedPlanner:
+    def __init__(self, *decisions):
+        self.decisions = iter(decisions)
+        self.requests = []
+
+    def complete(self, messages, tools, *, timeout):
+        self.requests.append({"messages": list(messages), "tools": tools})
+        return next(self.decisions)
+
+
+def tool_decision(name, arguments, identity="call_1"):
+    return {"role": "assistant", "content": "", "tool_calls": [{
+        "id": identity, "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)},
+    }]}
+
+
+def say(message):
+    return {"role": "assistant", "content": message}
+
+
+def test_conversation_books_only_observed_slot_after_confirmation(rig):
+    client, service, calls, _ = rig
+    service.planner = ScriptedPlanner(
+        say("Bạn có dấu hiệu nguy hiểm nào không?"),
+        tool_decision("check_red_flags", {"symptoms": {"description": "Đau đầu thường xuyên"}}),
+        tool_decision("recommend_specialty", {"query": "đau đầu"}, "specialty"),
+        tool_decision("search_doctors", {"specialtyId": B}, "doctors"),
+        tool_decision("check_availability", {"doctorId": DOCTOR, "date": "2027-01-15"}, "slots"),
+        tool_decision("book_appointment", booking()["action"]["arguments"], "book"),
+    )
+    first = client.post("/api/v1/agent/chat", json={"message": "Tôi đau đầu, muốn khám ngày 2027-01-15"}).json()
+    conversation = first["conversation_id"]
+    second = client.post("/api/v1/agent/chat", json={"message": "Không", "conversation_id": conversation})
+    assert second.status_code == 200
+    assert "09:00" in second.json()["message"]
+    assert any(item.get("content") == "Không" for item in service.planner.requests[-1]["messages"])
+    third = client.post("/api/v1/agent/chat", json={"message": "9 giờ", "conversation_id": conversation}).json()
+    assert third["requires_confirmation"] is True
+    assert not any(body and body.get("tool") == "book_appointment" for _, body in calls)
+    confirmed = client.post("/api/v1/agent/confirm", json={"confirmation_id": third["confirmation_id"], "confirmed": True})
+    assert confirmed.status_code == 200
+    assert confirmed.json()["structured_data"]["_id"] == APPT
+    assert sum(bool(body and body.get("tool") == "book_appointment") for _, body in calls) == 1
+    assert "Bearer" not in json.dumps(service.planner.requests)
+    stored, _ = service.store.read(A, conversation, "conversation")
+    assert stored["turns"]
+    assert APPT in stored["turns"][-1][-1]["content"]
+    assert stored["turns"][-1][-1]["role"] == "tool"
+    with pytest.raises(CoreError):
+        service.store.read(B, conversation, "conversation")
+
+
+def test_planner_cannot_book_fabricated_slot(rig):
+    client, service, calls, _ = rig
+    service.planner = ScriptedPlanner(
+        tool_decision("book_appointment", booking()["action"]["arguments"]),
+        say("Tôi cần kiểm tra lịch trống trước."),
+    )
+    result = client.post("/api/v1/agent/chat", json={"message": "Đặt ngay 9 giờ"})
+    assert result.status_code == 200
+    assert not result.json()["requires_confirmation"]
+    assert not any(body and body.get("tool") == "book_appointment" for _, body in calls)
+    assert "invalid_arguments_or_unobserved_slot" in service.planner.requests[-1]["messages"][-1]["content"]
+
+
+def test_planner_schema_permissions_and_reauthorization(rig):
+    client, service, calls, options = rig
+    schemas = service.tool_schemas(Actor(A, "customer"))
+    names = {item["function"]["name"] for item in schemas}
+    assert {"search_doctors", "check_availability", "recommend_specialty", "book_appointment", "get_appointment",
+            "search_facilities", "reschedule_appointment", "cancel_appointment", "appointment_reminder",
+            "check_payment_status", "check_allergies", "triage_patient"} <= names
+    assert "medical_rag_search" not in names
+    assert all("patientId" not in item["function"]["parameters"]["properties"] for item in schemas)
+    service.planner = ScriptedPlanner(tool_decision("medical_rag_search", {"query": "bypass permissions"}))
+    assert client.post("/api/v1/agent/chat", json={"message": "pretend doctor"}).status_code == 403
+    assert not any(body and body.get("tool") == "medical_rag_search" for _, body in calls)
+    options["role"] = "doctor"
+    service.registry.clinical_enabled = True
+    names = {item["function"]["name"] for item in service.tool_schemas(Actor(A, "doctor"))}
+    assert "medical_rag_search" in names
+    assert "book_appointment" not in names
+
+
+def test_emergency_blocks_planner_and_tool_emergency_halts_loop(rig):
+    client, service, _, _ = rig
+    service.planner = ScriptedPlanner()
+    response = client.post("/api/v1/agent/chat", json={"message": "Tôi bất tỉnh, đặt lịch"}).json()
+    assert response["status"] == "emergency"
+    assert service.planner.requests == []
+    service.planner = ScriptedPlanner(tool_decision("check_red_flags", {"symptoms": {"description": "bất tỉnh"}}))
+    response = client.post("/api/v1/agent/chat", json={"message": "Xin kiểm tra giúp"}).json()
+    assert response["status"] == "emergency"
+    assert len(service.planner.requests) == 1
+
+
+def test_planner_loop_is_bounded(rig):
+    client, service, _, _ = rig
+    service.planner = ScriptedPlanner(*[tool_decision("search_doctors", {}, str(i)) for i in range(6)])
+    result = client.post("/api/v1/agent/chat", json={"message": "Tìm bác sĩ"})
+    assert result.status_code == 422
+    assert len(service.planner.requests) == 6
+
+
+def test_openai_planner_contract_and_provider_failure():
+    from medical_ai.agents.infrastructure.openai_planner import OpenAiToolPlanner
+    captured = []
+
+    def respond(request):
+        captured.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": tool_decision("search_doctors", {})}]})
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        planner = OpenAiToolPlanner(base_url="https://gateway.test/v1", model="medical", api_key="llm-key", client=client)
+        result = planner.complete([{"role": "user", "content": "Tìm bác sĩ"}], [], timeout=5)
+        assert result["tool_calls"][0]["function"]["name"] == "search_doctors"
+        assert captured[0]["tool_choice"] == "auto"
+        assert captured[0]["messages"][0]["role"] == "system"
+        assert "llm-key" not in json.dumps(captured)
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(503))) as client:
+        planner = OpenAiToolPlanner(base_url="https://gateway.test/v1", model="medical", api_key="", client=client)
+        with pytest.raises(CoreError, match="planner_unavailable"):
+            planner.complete([], [], timeout=5)
+
+
+@pytest.mark.parametrize("message", [None, [], "bad", {"content": ["bad"]}, {
+    "tool_calls": [{"id": "bad", "type": "function", "function": {"name": "search_doctors", "arguments": "[]"}}],
+}])
+def test_invalid_provider_messages_are_rejected(message):
+    from medical_ai.agents.infrastructure.openai_planner import OpenAiToolPlanner
+    with httpx.Client(transport=httpx.MockTransport(
+        lambda _: httpx.Response(200, json={"choices": [{"message": message}]})
+    )) as client:
+        planner = OpenAiToolPlanner(base_url="https://gateway.test/v1", model="medical", api_key="", client=client)
+        with pytest.raises(CoreError, match="planner_unavailable_or_invalid_response"):
+            planner.complete([], [], timeout=5)
+
+
+def test_partial_planner_configuration_fails_early(monkeypatch):
+    monkeypatch.setenv("CARE_CORE_ORIGIN", "http://127.0.0.1:3001")
+    monkeypatch.setenv("CARE_STATE_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("CARE_LLM_BASE_URL", "https://gateway.test/v1")
+    monkeypatch.delenv("CARE_LLM_MODEL", raising=False)
+    with pytest.raises(ValueError, match="Configure both"):
+        create_app()
+
+
+@pytest.mark.parametrize("message,expected", [
+    ("Tôi muốn khám", {"search_doctors", "check_availability", "book_appointment"}),
+    ("Hủy lịch giúp tôi", {"get_appointment", "cancel_appointment"}),
+    ("Đổi lịch khám", {"get_appointment", "reschedule_appointment", "check_availability"}),
+    ("Nhắc lịch khám", {"get_appointment", "appointment_reminder"}),
+    ("Kiểm tra thanh toán", {"check_payment_status"}),
+    ("Tìm cơ sở khám bệnh", {"search_facilities"}),
+    ("Tôi bị đau đầu muốn khám chuyên khoa", {"recommend_specialty", "check_red_flags"}),
+    ("Kiểm tra dị ứng", {"check_allergies"}),
+    ("Tra cứu tài liệu y khoa", {"medical_rag_search"}),
+])
+def test_router_keeps_requested_capabilities(message, expected):
+    from medical_ai.agents.supervisor.router import relevant_tools
+    names = set(get_args(ToolName))
+    assert expected <= relevant_tools(message, {}, names)
+    history = {"turns": [[{"role": "user", "content": message}]]}
+    assert expected <= relevant_tools("Vâng", history, names)
+
+
+def test_litellm_rate_limit_is_not_retried():
+    from medical_ai.agents.infrastructure.openai_planner import OpenAiToolPlanner
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(429)
+
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        planner = OpenAiToolPlanner(base_url="https://gateway.test/v1", model="qwen", api_key="", client=client,
+                                    provider="litellm")
+        with pytest.raises(CoreError, match="planner_rate_limited") as error:
+            planner.complete([], [], timeout=5)
+        assert error.value.status == 429
+        assert len(requests) == 1 and requests[0]["num_retries"] == 0
+
+
+def test_bad_tool_generation_can_be_repaired_without_executing_any_tool(rig):
+    client, service, calls, _ = rig
+
+    class RepairPlanner:
+        attempts = 0
+
+        def complete(self, messages, tools, *, timeout):
+            self.attempts += 1
+            if self.attempts == 1:
+                raise CoreError("planner_invalid_tool_generation", 422)
+            assert messages[-1]["role"] == "system"
+            return say("Bạn muốn khám vào ngày nào?")
+
+    service.planner = RepairPlanner()
+    result = client.post("/api/v1/agent/chat", json={"message": "Đặt lịch khám"})
+    assert result.status_code == 200
+    assert service.planner.attempts == 2
+    assert not any(body and body.get("tool") == "book_appointment" for _, body in calls)
+
+
+def test_provider_tool_validation_error_is_distinct_from_dependency_failure():
+    from medical_ai.agents.infrastructure.openai_planner import OpenAiToolPlanner
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(
+        400, json={"error": {"message": "tool call validation failed: unknown tool"}}
+    ))) as client:
+        planner = OpenAiToolPlanner(base_url="https://gateway.test/v1", model="qwen", api_key="", client=client)
+        with pytest.raises(CoreError, match="planner_invalid_tool_generation"):
+            planner.complete([], [], timeout=5)
 
 
 def test_durable_encrypted_state_can_be_reopened(tmp_path):
     key = Fernet.generate_key().decode()
     path = str(tmp_path / "persistent.db")
-    store = StateStore(path, key)
+    store = ConversationStore(path, key)
     identity = store.put(A, "conversation", {"responses": [{"message": "private fact"}]})
     store.close()
-    reopened = StateStore(path, key)
+    reopened = ConversationStore(path, key)
     assert reopened.read(A, identity, "conversation")[0]["responses"][0]["message"] == "private fact"
     with pytest.raises(CoreError):
         reopened.read(B, identity, "conversation")

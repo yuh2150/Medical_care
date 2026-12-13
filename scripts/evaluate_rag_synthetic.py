@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
+from medical_ai.rag.evaluation.local_runtime import build_service
 from medical_ai.rag.evaluation.synthetic import SyntheticCase, evaluate_synthetic
-from tests.rag.test_canonical_runtime import build_service
 
 
 class SyntheticLlm:

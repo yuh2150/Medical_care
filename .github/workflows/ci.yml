@@ -52,10 +52,13 @@ jobs:
           src/medical_ai/api/api/rag.py src/medical_ai/api/schemas/agents.py src/medical_ai/api/dependencies
           src/medical_ai/bootstrap src/medical_ai/application src/medical_ai/domain src/medical_ai/ml/domain
           src/medical_ai/ml/application src/medical_ai/ml/infrastructure src/medical_ai/workers/worker.py
-          src/medical_ai/care_agent src/airflow_tasks src/medical_ai/rag/orchestration
+          src/medical_ai/care_agent src/airflow_tasks src/medical_ai/orchestration src/medical_ai/rag/orchestration
           src/medical_ai/platform/observability/rag_ingestion.py tests airflow ai-agent/staging integration/rag_staging
+          src/medical_ai/rag/infrastructure/embeddings src/medical_ai/rag/infrastructure/llm
+          src/medical_ai/rag/infrastructure/openai_config.py
           scripts/rag_backup_restore.py scripts/check_delivery.py scripts/release_preflight.py
           scripts/export_cpu_requirements.py scripts/smoke_full_ai_image.py scripts/check_full_ai_ci.py
+          scripts/check_litellm_gateway.py
       - name: Compile and import smoke tests
         run: |
           docker run --rm --network none --entrypoint python medicalcare-full-ai-tests:ci -m compileall -q src tests scripts airflow

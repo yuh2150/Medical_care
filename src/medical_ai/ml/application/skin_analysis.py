@@ -3,17 +3,19 @@ from __future__ import annotations
 from hashlib import sha256
 from uuid import uuid4
 
+from PIL import Image, ImageStat
+
 from medical_ai.ml.application.predict_image import PredictImage
 from medical_ai.ml.domain.models import ImageInput
 from medical_ai.ml.domain.skin_models import SkinAnalysisResult
-from medical_ai.ml.infrastructure.local_vit import LocalVitSkinPredictor
+from medical_ai.ml.infrastructure.local_skin import LocalSkinPredictor
 from medical_ai.ml.infrastructure.skin_artifacts import SkinArtifactStore
 
 
 class TrustworthySkinAnalysis:
     """Real inference and gradient explanation with mandatory abstention when trust artifacts are absent."""
 
-    def __init__(self, *, resolver: PredictImage, predictor: LocalVitSkinPredictor,
+    def __init__(self, *, resolver: PredictImage, predictor: LocalSkinPredictor,
                  artifacts: SkinArtifactStore, metrics=None, service_name: str = "medical-ai",
                  audit_sink=None) -> None:
         self._resolver = resolver
@@ -28,6 +30,17 @@ class TrustworthySkinAnalysis:
         inference_id = request_id or uuid4().hex
         try:
             with self._resolver.resolve(image) as resolved:
+                with Image.open(resolved.local_path) as candidate:
+                    insufficient = min(candidate.size) < 96 or ImageStat.Stat(candidate.convert("L")).stddev[0] < 2
+                if insufficient:
+                    result = SkinAnalysisResult(
+                        inference_id=inference_id, status="INVALID_IMAGE", prediction=None,
+                        gradcam_artifact_id=None, explanation_status="EXPLANATION_UNAVAILABLE",
+                        requires_review=True,
+                        warnings=("Image resolution or visual information is insufficient; provide a clearer image.",),
+                    )
+                    self._record(result, tenant_id=tenant_id)
+                    return result
                 image_hash = self._hash_file(resolved.local_path)
                 prediction = self._predictor.predict_image(resolved, request_id=inference_id)
                 try:
@@ -39,7 +52,7 @@ class TrustworthySkinAnalysis:
                         png=heatmap,
                     )
                     explanation_status = "AVAILABLE"
-                except Exception:  # noqa: BLE001 - explanation fails closed independently
+                except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
                     artifact_id = None
                     explanation_status = "EXPLANATION_UNAVAILABLE"
         except (RuntimeError, OSError):

@@ -6,8 +6,8 @@ import time
 from pathlib import Path
 from zipfile import ZipFile
 
-from src.entity.artifact_entity import DataIngestionArtifact
-from src.entity.config_entity import DataIngestionConfig
+from medical_ai.ml.config.entities import DataIngestionConfig
+from medical_ai.ml.domain.artifacts import DataIngestionArtifact
 
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
@@ -27,7 +27,7 @@ class DataIngestion:
         for i in range(retries):
             try:
                 return fn()
-            except Exception as e:  # noqa: BLE001 - retry errors from the external download adapter
+            except Exception as e:  # noqa: BLE001 - retain existing third-party failure boundary
                 last_exc = e
                 logger.warning("Dataset download attempt failed", attempt=i + 1, retries=retries,
                                error_type=type(e).__name__)

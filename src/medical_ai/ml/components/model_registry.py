@@ -1,12 +1,12 @@
 import json
 from pathlib import Path
-from typing import Dict, Optional
 
-from src.entity.artifact_entity import ModelRegistryArtifact
-from src.entity.config_entity import ModelRegistryConfig
-from ..mlflow import get_mlflow_client, log_metrics, log_params, setup_mlflow
+from medical_ai.ml.config.entities import ModelRegistryConfig
+from medical_ai.ml.domain.artifacts import ModelRegistryArtifact
+
 from ...platform.observability.logging_config import get_logger
 from ...platform.observability.tracing import trace_function
+from ..mlflow import get_mlflow_client, log_metrics, log_params, setup_mlflow
 
 logger = get_logger(__name__)
 
@@ -18,14 +18,14 @@ class ModelRegistry:
         self.registry_result_path = self.root_dir / "registry_result.json"
 
     @staticmethod
-    def _load_json(path: str) -> Dict:
+    def _load_json(path: str) -> dict:
         path_obj = Path(path)
         if not path_obj.exists():
             return {}
         with path_obj.open("r", encoding="utf-8") as f:
             return json.load(f)
 
-    def _resolve_trainer_run_info(self) -> Dict[str, Optional[str]]:
+    def _resolve_trainer_run_info(self) -> dict[str, str | None]:
         trainer_run_id = self.config.trainer_run_id
         logged_model_artifact_path = self.config.logged_model_artifact_path
 
@@ -39,7 +39,7 @@ class ModelRegistry:
             "logged_model_artifact_path": logged_model_artifact_path,
         }
 
-    def _load_quality_gate(self) -> Optional[Dict]:
+    def _load_quality_gate(self) -> dict | None:
         if not self.config.quality_gate_path:
             return None
         payload = self._load_json(self.config.quality_gate_path)
@@ -76,11 +76,10 @@ class ModelRegistry:
         if mlflow is None:
             raise RuntimeError("MLflow is not available for model registry.")
 
-        active_run = mlflow.active_run()
-        if active_run is None:
-            run = mlflow.start_run(run_name=self.config.mlflow_run_name or "model-registry")
-        else:
-            run = mlflow.start_run(run_name=self.config.mlflow_run_name or "model-registry", nested=True)
+        mlflow.start_run(
+            run_name=self.config.mlflow_run_name or "model-registry",
+            nested=mlflow.active_run() is not None,
+        )
 
         model_version = None
         if shadow_mode:

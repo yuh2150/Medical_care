@@ -294,7 +294,7 @@ class ObservabilityMetrics:
                 push_to_gateway(gateway_url, job=job, grouping_key=grouping_key)
             else:
                 push_to_gateway(gateway_url, job=job)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             logger.warning("pushgateway_unavailable", extra={"error": str(exc), "gateway_url": gateway_url})
 
     def router(self, path: str = "/metrics") -> APIRouter:

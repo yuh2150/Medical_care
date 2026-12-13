@@ -66,6 +66,12 @@ services:
       CARE_STATE_PATH: /state/care-agent.sqlite3
       CARE_CLINICAL_ENABLED: 'false'
       CARE_RETENTION_SECONDS: '900'
+      CARE_LLM_BASE_URL: ${CARE_LLM_BASE_URL:-}
+      CARE_LLM_MODEL: ${CARE_LLM_MODEL:-}
+      CARE_LLM_PROVIDER: ${CARE_LLM_PROVIDER:-openai}
+      CARE_LLM_REASONING_EFFORT: ${CARE_LLM_REASONING_EFFORT:-}
+      CARE_LLM_API_KEY: ${CARE_LLM_API_KEY:-}
+      CARE_LLM_CA_FILE: /tls/ca.pem
     volumes:
       - care-staging:/state
       - ${STAGING_RUNTIME_DIR:?Set runtime dir}/tls/ca.pem:/tls/ca.pem:ro
@@ -75,6 +81,7 @@ services:
     cap_drop: [ALL]
   gateway:
     image: nginx:1.28-alpine
+    extra_hosts: ['host.docker.internal:host-gateway']
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ${STAGING_RUNTIME_DIR:?Set runtime dir}/tls:/tls:ro

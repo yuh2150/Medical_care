@@ -60,12 +60,12 @@ def isolated_postgres():
 def test_fresh_idempotent_and_concurrent_migrations(isolated_postgres):
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(lambda _: migrations.upgrade_database(isolated_postgres), range(3)))
-    assert results.count(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]) == 1
+    assert results.count(["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]) == 1
     assert results.count([]) == 2
     assert migrations.upgrade_database(isolated_postgres) == []
     with isolated_postgres.connect() as connection:
         versions = connection.execute(text("SELECT version FROM schema_migrations ORDER BY version")).scalars().all()
-    assert versions == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
+    assert versions == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
     assert {"kg_assertions", "kg_assertion_audit", "kg_projection_outbox", "kg_snapshots"}.issubset(
         inspect(isolated_postgres).get_table_names()
     )

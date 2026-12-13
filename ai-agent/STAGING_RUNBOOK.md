@@ -27,8 +27,8 @@ The runner verifies the Compose project label before seeding. Each run creates s
 For browser acceptance, install test tooling only under ignored cache, then use a fresh fixture from `e2e.py`:
 
 ```powershell
-npm install --prefix .cache/browser-e2e --no-save --package-lock=false playwright@1.58.2
-node ai-agent/staging/browser-e2e.cjs
+npm install --prefix ../medicalcare-client/.cache/browser-e2e --no-save --package-lock=false --ignore-scripts playwright@1.58.2
+node ../medicalcare-client/scripts/e2e/staging/care-agent.cjs
 ```
 
 The browser runner uses installed Chrome with a temporary isolated profile. It logs in through the UI and searches/books through the UI; it does not inject tokens into browser storage. Do not rerun booking on the same occupied fixture slot; run API E2E again first.

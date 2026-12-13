@@ -343,7 +343,7 @@ class AssertionRepository:
                     handler(row.action, row.document_id)
                     row.delivered = True
                     delivered += 1
-                except Exception as exc:  # noqa: BLE001 - persist attempts for any external projection handler failure
+                except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                     logger.warning("Projection delivery failed: %s", type(exc).__name__)
                     continue
             return delivered

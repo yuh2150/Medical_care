@@ -7,7 +7,7 @@ from medical_ai.platform.persistence.migrations import VERSIONS, upgrade_databas
 
 def test_versioned_migrations_create_schema_and_are_idempotent():
     engine = create_engine("sqlite://")
-    assert upgrade_database(engine) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
+    assert upgrade_database(engine) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
     assert upgrade_database(engine) == []
     inspector = inspect(engine)
     assert {
@@ -18,6 +18,7 @@ def test_versioned_migrations_create_schema_and_are_idempotent():
         "rag_sources",
         "rag_ingestions",
         "rag_retirements",
+        "rag_managed_deletions",
         "rag_lifecycle_audit",
         "schema_migrations",
         "agent_human_reviews",
@@ -53,7 +54,7 @@ def test_migrations_upgrade_existing_rows_without_assigning_false_owner():
                 "'legacy', '1', 'embed', 'chunker', '{}')"
             )
         )
-    assert upgrade_database(engine) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
+    assert upgrade_database(engine) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008", "0009"]
     with engine.connect() as connection:
         row = connection.execute(text("SELECT tenant_id, owner_id FROM inference_jobs WHERE job_id = 'old-job'")).one()
     assert row == (None, None)

@@ -11,6 +11,7 @@ from sqlalchemy import text
 
 from medical_ai.api.api.rag import router as rag_router
 from medical_ai.api.dependencies.auth import validate_auth_settings
+from medical_ai.bootstrap.embeddings import build_embeddings
 from medical_ai.core.settings import ApplicationSettings
 from medical_ai.platform.observability.config import ObservabilitySettings
 from medical_ai.platform.observability.logging_config import setup_logging
@@ -21,7 +22,6 @@ from medical_ai.platform.observability.tracing import init_tracer, instrument_fa
 from medical_ai.platform.storage.s3_object_store import S3ObjectStore
 from medical_ai.rag.application.provider_policy import OutboundLlmPolicy
 from medical_ai.rag.application.services import CanonicalRagService
-from medical_ai.rag.infrastructure.embeddings.bge_m3 import BgeM3Embedding
 from medical_ai.rag.infrastructure.parsers.docling_parser import DoclingDocumentParser
 from medical_ai.rag.infrastructure.parsers.paddle_ocr import PaddleOcrFallback
 from medical_ai.rag.infrastructure.repositories.postgres import PostgresDocumentRepository
@@ -53,10 +53,10 @@ def create_app():
     repository = PostgresDocumentRepository(settings.database_url)
     object_store = S3ObjectStore(settings)
     index = QdrantVectorIndex(url=settings.qdrant_url, collection_name=settings.qdrant_collection)
-    model_path = os.environ['RAG_EMBEDDING_MODEL_PATH']
-    if not Path(model_path).is_dir():
+    model_path = settings.rag_embedding_model_path
+    if settings.rag_embedding_provider == 'local' and (not model_path or not Path(model_path).is_dir()):
         raise RuntimeError('An existing pinned embedding model directory is required')
-    embeddings = BgeM3Embedding(model_name=model_path)
+    embeddings = build_embeddings(settings)
     service = CanonicalRagService(parser=DoclingDocumentParser(), ocr=PaddleOcrFallback(),
         embeddings=embeddings, index=index, repository=repository,
         storage=S3RagDocumentStorage(object_store), reranker=DeterministicLexicalReranker(),
@@ -79,7 +79,8 @@ def create_app():
         rag_ingestion_observer=PrometheusRagIngestionObserver())
     # Reuse the authenticated canonical endpoints, expose no clinical/review/promotion/chat routes.
     app.include_router(APIRouter(routes=[route for route in rag_router.routes
-        if route.path in {'/v1/rag/upload', '/v1/rag/health'}]))
+        if route.path in {'/v1/rag/upload', '/v1/rag/health'}
+        or route.path.startswith('/v1/rag/admin/documents/')]))
     app.include_router(metrics.router())
     app.add_middleware(RequestContextMiddleware, metrics=metrics, settings=observability)
     instrument_fastapi_app(app, tracer_provider=tracer, settings=observability)

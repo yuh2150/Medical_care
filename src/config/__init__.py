@@ -1,4 +1,4 @@
-from .configuration import ConfigurationManager
-from .rag_settings import APP_CONFIGS, SETTINGS, RagSettings
+"""Compatibility import for ML configuration; RAG configuration lives in medical_ai.core.settings."""
+from medical_ai.ml.config.configuration import ConfigurationManager
 
-__all__ = ["ConfigurationManager", "RagSettings", "SETTINGS", "APP_CONFIGS"]
+__all__ = ["ConfigurationManager"]

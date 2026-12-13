@@ -10,7 +10,7 @@ from medical_ai.agents.application.run_agent import RunAgent, audit_payload
 from medical_ai.agents.domain.models import AgentRequest, CitationReference, ToolResult
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy
-from medical_ai.agents.tools.fhir_tool import create_fhir_tool_if_ready
+from medical_ai.agents.tools.fhir_tools import create_fhir_tool_if_ready
 from medical_ai.agents.tools.ml_inference_tool import MlInferenceTool
 from medical_ai.agents.tools.rag_tool import RagTool
 from medical_ai.agents.tools.registry import ToolRegistry

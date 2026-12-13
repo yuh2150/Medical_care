@@ -1,19 +1,18 @@
 import os
 from dataclasses import dataclass, field
-from typing import Optional
 
 
-def _str_to_bool(value: Optional[str], default: bool = False) -> bool:
+def _str_to_bool(value: str | None, default: bool = False) -> bool:
     if value is None:
         return default
     return value.strip().lower() in {"1", "true", "t", "yes", "y", "on"}
 
 
-def _env(name: str, default: Optional[str] = None) -> Optional[str]:
+def _env(name: str, default: str | None = None) -> str | None:
     return os.getenv(name, default)
 
 
-def _env_first(*names: str, default: Optional[str] = None) -> Optional[str]:
+def _env_first(*names: str, default: str | None = None) -> str | None:
     for name in names:
         value = os.getenv(name)
         if value is not None and value != "":
@@ -21,7 +20,7 @@ def _env_first(*names: str, default: Optional[str] = None) -> Optional[str]:
     return default
 
 
-def _safe_float(value: Optional[str], default: float) -> float:
+def _safe_float(value: str | None, default: float) -> float:
     if value is None:
         return default
     try:
@@ -48,14 +47,14 @@ class ObservabilitySettings:
 
     metrics_enabled: bool = field(default_factory=lambda: _str_to_bool(_env_first("METRICS_ENABLED"), True))
     metrics_path: str = field(default_factory=lambda: _env_first("METRICS_PATH", default="/metrics") or "/metrics")
-    metrics_pushgateway_url: Optional[str] = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_URL"))
+    metrics_pushgateway_url: str | None = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_URL"))
     metrics_pushgateway_job: str = field(
         default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_JOB", _env("SERVICE_NAME", "medical-care-service"))
     )
-    metrics_pushgateway_instance: Optional[str] = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_INSTANCE"))
+    metrics_pushgateway_instance: str | None = field(default_factory=lambda: _env("PROMETHEUS_PUSHGATEWAY_INSTANCE"))
 
     log_level: str = field(default_factory=lambda: _env_first("LOG_LEVEL", "APP_LOG_LEVEL", default="INFO") or "INFO")
-    log_json_indent: Optional[int] = field(default_factory=lambda: None)
+    log_json_indent: int | None = field(default_factory=lambda: None)
 
     request_id_header: str = field(default_factory=lambda: _env("REQUEST_ID_HEADER", "X-Request-ID"))
 

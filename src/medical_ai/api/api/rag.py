@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from time import perf_counter
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response
 
 from medical_ai.api.dependencies.auth import (
     Principal,
@@ -36,6 +38,65 @@ from medical_ai.rag.application.services import CanonicalRagService
 from medical_ai.rag.domain.models import IngestConflict, RetrievalFilters
 
 router = APIRouter(prefix="/v1/rag", tags=["rag"])
+
+
+def _managed_context(request, document_id, principal):
+    _manager(principal, principal.tenant_id)
+    if str(UUID(document_id)) != document_id:
+        raise HTTPException(status_code=422, detail="Canonical UUID required")
+    return _service(request).managed_documents()
+
+
+@router.put("/admin/documents/{document_id}/file")
+async def admin_stage_document(request: Request, document_id: UUID,
+    file: UploadFile = File(...), principal: Principal = Depends(auth_guard)):
+    manager = _managed_context(request, str(document_id), principal)
+    document_id = uuid5(NAMESPACE_URL, f"medicalcare-managed:{principal.tenant_id}:{document_id}")
+    content, mime, name = await validated_document(file)
+    try:
+        return await run_in_threadpool(manager.stage, tenant_id=principal.tenant_id,
+            document_id=str(document_id), content=content, mime=mime, filename=name)
+    except IngestConflict as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get("/admin/documents/{document_id}/file")
+def admin_download_document(request: Request, document_id: UUID,
+    principal: Principal = Depends(auth_guard)):
+    manager = _managed_context(request, str(document_id), principal)
+    document_id = uuid5(NAMESPACE_URL, f"medicalcare-managed:{principal.tenant_id}:{document_id}")
+    try:
+        content, manifest = manager.download(tenant_id=principal.tenant_id, document_id=str(document_id))
+        return Response(content, media_type=manifest["mime_type"], headers={"Cache-Control": "no-store"})
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Document not found") from exc
+
+
+@router.post("/admin/documents/{document_id}/process")
+def admin_process_document(request: Request, document_id: UUID,
+    principal: Principal = Depends(auth_guard)):
+    manager = _managed_context(request, str(document_id), principal)
+    document_id = uuid5(NAMESPACE_URL, f"medicalcare-managed:{principal.tenant_id}:{document_id}")
+    try:
+        return manager.process(tenant_id=principal.tenant_id, document_id=str(document_id))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Document not found") from exc
+    except (IngestConflict, ValueError) as exc:
+        raise HTTPException(status_code=409, detail="Document processing failed or conflicts") from exc
+
+
+@router.delete("/admin/documents/{document_id}")
+def admin_delete_document(request: Request, document_id: UUID,
+    principal: Principal = Depends(auth_guard)):
+    manager = _managed_context(request, str(document_id), principal)
+    document_id = uuid5(NAMESPACE_URL, f"medicalcare-managed:{principal.tenant_id}:{document_id}")
+    try:
+        manager.delete(tenant_id=principal.tenant_id, document_id=str(document_id), actor_id=principal.subject)
+        return {"processing_status": "deleted"}
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail="Managed document ownership required") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail="Document is still processing") from exc
 
 
 def _service(request: Request) -> CanonicalRagService:

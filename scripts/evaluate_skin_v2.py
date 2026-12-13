@@ -20,6 +20,7 @@ from medical_ai.ml.reliability.artifacts import finalize_artifact
 from medical_ai.ml.reliability.calibration import calibration_metrics, fit_temperature, probabilities
 from medical_ai.ml.reliability.dataset_audit import audit_manifests, file_sha256
 from medical_ai.ml.reliability.evaluation import evaluate_classification, selective_risk
+from medical_ai.ml.reliability.manifest_relocation import matches_training_audit
 from scripts.project_status import record_task
 
 ROOT = Path("artifacts/skin_v2")
@@ -31,15 +32,19 @@ def save(path: Path, payload: dict) -> None:
 
 
 @torch.inference_mode()
-def logits_for(model, paths: list[str], transform) -> np.ndarray:
+def logits_for(model, paths: list[str], transform, *, device="cuda", batch_size=16, progress=None) -> np.ndarray:
+    if batch_size < 1 or not paths:
+        raise ValueError("Nonempty image paths and a positive batch size are required")
     values = []
-    for start in range(0, len(paths), 16):
+    for start in range(0, len(paths), batch_size):
         batch = []
-        for path in paths[start : start + 16]:
+        for path in paths[start : start + batch_size]:
             with Image.open(path) as image:
                 batch.append(transform(image.convert("RGB")))
-        outputs = model(pixel_values=torch.stack(batch).to("cuda")).logits
+        outputs = model(pixel_values=torch.stack(batch).to(device)).logits
         values.append(outputs.float().cpu().numpy())
+        if progress is not None:
+            progress(min(start + batch_size, len(paths)), len(paths))
     return np.concatenate(values)
 
 
@@ -59,7 +64,7 @@ def main() -> None:
     model_hash = file_sha256(checkpoint)
     if not receipt["training_complete"] or receipt["old_skin_checkpoint_used"] or not audit["calibration_eligible"]:
         raise ValueError("Fresh training and leakage-free data evidence required")
-    if model_hash != receipt["model_sha256"] or audit != receipt["dataset"]:
+    if model_hash != receipt["model_sha256"] or not matches_training_audit(dataset, receipt["dataset"], current=audit):
         raise ValueError("Checkpoint or manifests changed since training")
     acceptance = [
         "Validation-only temperature fit",

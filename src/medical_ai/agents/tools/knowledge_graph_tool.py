@@ -60,7 +60,7 @@ class KnowledgeGraphTool:
         except TimeoutError:
             outcome["decision"] = "timeout"
             values = []
-        except Exception as exc:  # noqa: BLE001 - bounded optional dependency; no raw error/credentials in output
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             outcome.update(decision="dependency_error", error_type=type(exc).__name__)
             values = []
         if not values:

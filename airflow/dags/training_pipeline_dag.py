@@ -5,9 +5,9 @@ import pendulum
 from airflow.operators.python import PythonOperator
 
 from airflow import DAG
-from src.airflow_tasks.config import load_runtime_config
-from src.airflow_tasks.logging_utils import log_task_failure
-from src.airflow_tasks.tasks import (
+from medical_ai.orchestration.airflow.config import load_runtime_config
+from medical_ai.orchestration.airflow.logging_utils import log_task_failure
+from medical_ai.orchestration.airflow.tasks import (
     run_data_ingestion,
     run_data_transformation,
     run_data_validation,

@@ -15,10 +15,11 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
 
+from medical_ai.agents.domain.chat import AgentResponse, ChatRequest, ConfirmRequest
+from medical_ai.agents.graph.workflow import ConversationWorkflow
+from medical_ai.agents.infrastructure.openai_planner import OpenAiToolPlanner
+from medical_ai.agents.memory.conversation_store import ConversationStore
 from medical_ai.care_agent.backend import CoreClient, CoreError
-from medical_ai.care_agent.schemas import AgentResponse, ChatRequest, ConfirmRequest
-from medical_ai.care_agent.service import Supervisor
-from medical_ai.care_agent.store import StateStore
 
 
 class Decision(BaseModel):
@@ -27,22 +28,35 @@ class Decision(BaseModel):
     note: str = Field(max_length=1000)
 
 
-def create_app(supervisor: Supervisor | None = None) -> FastAPI:
+def create_app(supervisor: ConversationWorkflow | None = None) -> FastAPI:
     owned = supervisor is None
     if supervisor is None:
         env = os.getenv("ENVIRONMENT", "local").casefold()
         production = env in {"production", "prod", "staging"}
         origin, key = os.environ["CARE_CORE_ORIGIN"], os.environ["CARE_STATE_KEY"]
+        llm_url, llm_model = os.getenv("CARE_LLM_BASE_URL"), os.getenv("CARE_LLM_MODEL")
+        if bool(llm_url) != bool(llm_model):
+            raise ValueError("Configure both CARE_LLM_BASE_URL and CARE_LLM_MODEL")
         if production and origin.startswith("http:"):
             raise ValueError("Production Core transport requires HTTPS")
-        supervisor = Supervisor(
+        if production and llm_url and not llm_url.startswith("https:"):
+            raise ValueError("Production LLM transport requires HTTPS")
+        supervisor = ConversationWorkflow(
             CoreClient(origin, allow_local_http=not production, ca_file=os.getenv("CARE_CORE_CA_FILE")),
-            StateStore(
+            ConversationStore(
                 os.getenv("CARE_STATE_PATH", ".cache/care-agent/state.sqlite3"),
                 key,
                 int(os.getenv("CARE_RETENTION_SECONDS", "900")),
             ),
             clinical_enabled=os.getenv("CARE_CLINICAL_ENABLED", "false").casefold() == "true",
+            planner=(OpenAiToolPlanner(
+                base_url=llm_url,
+                model=llm_model,
+                api_key=os.getenv("CARE_LLM_API_KEY", ""),
+                ca_file=os.getenv("CARE_LLM_CA_FILE"),
+                provider=os.getenv("CARE_LLM_PROVIDER", "openai"),
+                reasoning_effort=os.getenv("CARE_LLM_REASONING_EFFORT"),
+            ) if llm_url and llm_model else None),
         )
 
     @asynccontextmanager
@@ -52,6 +66,8 @@ def create_app(supervisor: Supervisor | None = None) -> FastAPI:
         if owned:
             supervisor.core.close()
             supervisor.store.close()
+            if supervisor.planner is not None:
+                supervisor.planner.close()
 
     app = FastAPI(title="MedicalCare Agent Orchestration", version="1.0.0", lifespan=lifespan)
     app.state.supervisor = supervisor
@@ -62,6 +78,7 @@ def create_app(supervisor: Supervisor | None = None) -> FastAPI:
 
     @app.exception_handler(CoreError)
     async def core_error(request: Request, exc: CoreError):
+        logging.getLogger(__name__).warning("care_request_failed code=%s", exc.code)
         return JSONResponse(status_code=exc.status, content={"detail": exc.code})
 
     @app.exception_handler(RequestValidationError)
@@ -83,7 +100,7 @@ def create_app(supervisor: Supervisor | None = None) -> FastAPI:
         actor = supervisor.core.authenticate(credentials.credentials)
         now = time.monotonic()
         with rate_lock:
-            key = StateStore.owner(actor.subject)
+            key = ConversationStore.owner(actor.subject)
             # Hard bound; do not retain raw identities in the limiter.
             for old in list(requests):
                 if not requests[old] or requests[old][-1] <= now - 60:
@@ -108,6 +125,7 @@ def create_app(supervisor: Supervisor | None = None) -> FastAPI:
             "clinical_enabled": supervisor.registry.clinical_enabled,
             "medical_rules_reviewed": False,
             "streaming": False,
+            "conversational_tools_enabled": supervisor.planner is not None,
         }
 
     @app.post(prefix + "/chat", response_model=AgentResponse)

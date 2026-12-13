@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from medical_ai.agents.domain.models import AgentRequest, PlanStep, ToolResult
-from medical_ai.agents.graph.nodes import execute_specialist, route_after_aggregate
+from medical_ai.agents.graph.edges import route_after_aggregate
+from medical_ai.agents.graph.nodes import execute_specialist
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.tools.registry import ToolRegistry
 from medical_ai.knowledge_graph.application.path_validation import PathCitationValidator, complete_path_context

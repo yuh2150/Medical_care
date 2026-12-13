@@ -4,14 +4,11 @@ from __future__ import annotations
 
 import json
 
-from medical_ai.rag.evaluation.quality import evaluate_dataset, load_dataset
-from scripts.evaluate_rag_quality import FIXTURE
-from tests.rag.test_canonical_runtime import build_service
+from scripts.evaluate_rag_quality import run as evaluate_quality
 
 
 def run() -> dict:
-    dataset, digest = load_dataset(FIXTURE.with_name("p1_9_quality_v2.json"))
-    return evaluate_dataset(dataset, digest, build_service)
+    return evaluate_quality(version=2)
 
 
 if __name__ == "__main__":

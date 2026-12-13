@@ -12,10 +12,10 @@ import numpy as np
 import torch
 
 from medical_ai.ml.components.model_trainer import ModelTrainer
+from medical_ai.ml.config.entities import ModelTrainerConfig
+from medical_ai.ml.domain.artifacts import DataTransformationArtifact
 from medical_ai.ml.reliability.dataset_audit import audit_manifests, file_sha256
 from scripts.project_status import record_task
-from src.entity.artifact_entity import DataTransformationArtifact
-from src.entity.config_entity import ModelTrainerConfig
 
 
 def main() -> None:

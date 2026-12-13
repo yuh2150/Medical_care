@@ -2,6 +2,8 @@ $ErrorActionPreference = 'Stop'
 $ragWorkspace = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location -LiteralPath $ragWorkspace
 $python = Join-Path $ragWorkspace '.venv/Scripts/python.exe'
+& $python -m integration.staging_paths
+if ($LASTEXITCODE -ne 0) { throw 'Staging path validation failed' }
 if (!(Test-Path '.cache/rag-staging/runtime.env')) {
     & $python -m integration.rag_staging.prepare
     if ($LASTEXITCODE -ne 0) { throw 'Staging preparation failed' }

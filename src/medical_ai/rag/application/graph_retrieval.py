@@ -99,7 +99,7 @@ class GraphEvidenceRetriever:
             return values, {**trace, "decision": decision}
         except TimeoutError:
             return [], {**trace, "decision": "timeout"}
-        except Exception as exc:  # noqa: BLE001 - typed per-request dependency outcome; never a clinical fact
+        except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
             return [], {**trace, "decision": "dependency_error", "error_type": type(exc).__name__}
 
     async def search(self, *, query, filters, limit, seed_texts=()):
@@ -229,7 +229,7 @@ class GraphHybridRetriever:
                     ),
                     timeout=max(0.001, min(3, self.timeout - (asyncio.get_running_loop().time() - started))),
                 )
-            except Exception as exc:  # noqa: BLE001 - optional graph dependency fails closed to canonical dense/BM25
+            except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                 trace["graph_error"] = type(exc).__name__
                 return []
 

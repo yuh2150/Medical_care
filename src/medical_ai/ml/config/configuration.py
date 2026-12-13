@@ -1,16 +1,17 @@
-import os
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, Tuple
+from typing import Any
 
 import yaml
-
 from box import ConfigBox
 
-from src.core.errors import ConfigError
-from src.entity.config_entity import (
+from medical_ai.core.errors import ConfigError
+from medical_ai.core.settings import RuntimeSettings
+from medical_ai.ml.config.artifacts import get_local_artifacts_root, rewrite_artifacts_paths
+from medical_ai.ml.config.entities import (
+    DataDriftConfig,
     DataIngestionConfig,
     DataLineageConfig,
-    DataDriftConfig,
     DataSchemaEnforcementConfig,
     DataTransformationConfig,
     DataValidationConfig,
@@ -21,23 +22,22 @@ from src.entity.config_entity import (
     ModelRegistryConfig,
     ModelTrainerConfig,
 )
-from .pipeline_config import PipelineConfig
+from medical_ai.ml.config.paths import CONFIG_FILE_PATH, PARAMS_FILE_PATH
+from medical_ai.ml.utils import create_directories, read_yaml
+
 from .acceptance import load_acceptance
-from medical_ai.core.settings import RuntimeSettings
-from src.utils.common import create_directories, read_yaml
-from src.constants.constants import CONFIG_FILE_PATH, PARAMS_FILE_PATH
-from src.utils.artifacts_root import get_local_artifacts_root, rewrite_artifacts_paths
+from .pipeline_config import PipelineConfig
 
 
-def _as_tuple(value: Iterable[Any]) -> Tuple[Any, ...]:
-    return tuple(value) if value is not None else tuple()
+def _as_tuple(value: Iterable[Any]) -> tuple[Any, ...]:
+    return tuple(value) if value is not None else ()
 
 
-def _as_dict(value: Any) -> Dict[str, Any]:
+def _as_dict(value: Any) -> dict[str, Any]:
     return dict(value) if value is not None else {}
 
 
-def _load_yaml_dict(path: Path) -> Dict[str, Any]:
+def _load_yaml_dict(path: Path) -> dict[str, Any]:
     path = Path(path)
     if not path.exists():
         return {}
@@ -54,7 +54,7 @@ def _deep_merge(base: Any, override: Any) -> Any:
     return override if override is not None else base
 
 
-def _load_manifest_config(config_filepath: Path, *, env_name: str) -> Dict[str, Any]:
+def _load_manifest_config(config_filepath: Path, *, env_name: str) -> dict[str, Any]:
     """Load configs/config.yaml manifest and return merged config dict.
 
     The manifest format:
@@ -67,7 +67,7 @@ def _load_manifest_config(config_filepath: Path, *, env_name: str) -> Dict[str, 
     manifest = _load_yaml_dict(manifest_path)
     includes = manifest.get("includes") or []
 
-    merged: Dict[str, Any] = {}
+    merged: dict[str, Any] = {}
     for rel in includes:
         rel_path = Path(str(rel))
         cfg = _load_yaml_dict(manifest_dir / rel_path)
@@ -93,7 +93,7 @@ class ConfigurationManager:
         raw_config_dict = _load_manifest_config(config_filepath, env_name=env_name)
         try:
             self.typed_pipeline_config = PipelineConfig.from_dict(raw_config_dict)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise ConfigError(f"Invalid pipeline configuration: {exc}") from exc
 
         # params.yaml stays a single file (env overrides can be provided under configs/env/{env}.yaml

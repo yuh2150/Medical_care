@@ -126,3 +126,32 @@ def test_canonical_rag_ports_and_provider_implementations_exist():
     assert issubclass(DeterministicLexicalReranker, RerankerPort)
     assert issubclass(PostgresDocumentRepository, DocumentRepositoryPort)
     assert issubclass(OpenAiCompatibleLlm, LLMPort)
+
+
+def test_agents_do_not_depend_on_care_api_or_retired_packages():
+    imports = _imports_below(SOURCE_ROOT / "medical_ai" / "agents")
+    forbidden = ("medical_ai.care_agent", "medical_ai.rag.legacy", "src.agents", "src.rags", "agents")
+    assert not any(item == name or item.startswith(name + ".") for item in imports for name in forbidden)
+
+
+def test_agent_policies_and_specialists_do_not_depend_on_concrete_core_transport():
+    for folder in ("policies", "specialized", "services", "memory", "supervisor"):
+        imports = _imports_below(SOURCE_ROOT / "medical_ai" / "agents" / folder)
+        assert not any(item == "httpx" or item.startswith("medical_ai.care_agent") for item in imports)
+
+
+def test_all_retained_agent_local_imports_resolve_to_source():
+    for package in (SOURCE_ROOT / "medical_ai" / "agents", SOURCE_ROOT / "medical_ai" / "care_agent"):
+        for module in _imports_below(package):
+            if not module.startswith(("medical_ai.", "src.")):
+                continue
+            base = REPOSITORY_ROOT if module.startswith("src.") else SOURCE_ROOT
+            path = base.joinpath(*module.split("."))
+            assert path.is_dir() or path.with_suffix(".py").is_file(), f"Missing local module: {module}"
+
+
+def test_ml_configuration_compatibility_import_uses_canonical_implementation():
+    from medical_ai.ml.config.configuration import ConfigurationManager
+    from src.config import ConfigurationManager as CompatibilityConfiguration
+
+    assert CompatibilityConfiguration is ConfigurationManager

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
-from src.utils.artifact_store import S3ArtifactStore, S3Settings
+from medical_ai.platform.storage.s3_artifacts import S3ArtifactStore, S3Settings
+
 from .artifact_store import ArtifactStore
 
 

@@ -9,7 +9,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from medical_ai.ml.components.model_trainer_dataset import HAM10000Dataset
-from src.entity.artifact_entity import ModelTrainerArtifact
+from medical_ai.ml.domain.artifacts import ModelTrainerArtifact
 
 
 def train_validation_only(trainer) -> ModelTrainerArtifact:

@@ -4,7 +4,7 @@
 
 Cập nhật mới: batch RAG thật và monitor API/Airflow đã được nghiệm thu riêng trên staging cục bộ; xem mục cuối và [runbook RAG đang hoạt động](../rag_staging/README.md). Kết quả 10/12 bên dưới là lịch sử các vòng trước, được bổ sung bởi kiểm thử 11/12.
 
-AI nằm ở `D:\HOCTAP8\Medical_care`; FE/BE được sửa trực tiếp ở `D:\Project\MedicalCare`. Có commit review local; chưa push. Không train model, không đổi checkpoint hoặc medical approval, không bật clinical, không deploy production.
+AI nằm ở `D:\HOCTAP8\Medical_care`; FE/BE được sửa trực tiếp ở `D:\Project\MedicalCare`. Đã push các commit review theo chấp thuận của người dùng; cả ba CI GitHub xanh (chi tiết mục cuối). Không train model, không đổi checkpoint hoặc medical approval, không bật clinical, không deploy production.
 
 ## Trạng thái theo báo cáo audit
 
@@ -68,3 +68,13 @@ Các mục chờ medical approval, model đạt gate, shared-state scaling và r
 Full API CPU image đã build thật (3,06 GB, non-root), boot/auth/metrics/release-hold pass; readiness 503 khi thiếu approved model. Linux CI cùng lệnh workflow: **532 pass, 10 skip**; audited checkpoint/dataset checks riêng: **15 pass**. Actionlint/Helm pass, không gửi cluster request. Không train hoặc bật clinical. Xem [chi tiết, lệnh chạy và phạm vi kiểm thử](FULL_AI_CI.md). Các kết luận cũ chưa build Full AI image ở mục lịch sử đã được thay thế bởi kết quả này.
 
 GitHub-hosted CI **chưa chạy**: auto-review từ chối push source lên ba repo public khi chưa có chấp thuận công khai payload. Chỉ chuẩn bị commit local; chưa push/merge/publish/deploy. Các gate model/data/clinical và HA/DR vẫn chưa hoàn tất.
+
+## Nghiệm thu GitHub Actions — 11/12/2026
+
+Sau khi được người dùng chấp thuận rõ ràng, đã push đúng ba nhánh review public và theo dõi tới khi **cả ba workflow success**. Không cần sửa lỗi CI sau push:
+
+- [AI CI](https://github.com/yuh2150/Medical_care/actions/runs/48743807050), commit `8a40dd5`: delivery contracts, Airflow runtime/smoke, Full AI Linux image/lint/import/532 pass + 10 skip/runtime boot smoke/Care image build pass.
+- [Core CI](https://github.com/yuh2150/medicalcare-core/actions/runs/48743822205), commit `c2179d6`: typecheck/lint, 72 unit + 32 E2E, build pass.
+- [Client CI](https://github.com/yuh2150/medicalcare-client/actions/runs/48743827182), commit `303916b`: typecheck/lint, 44 test, build pass.
+
+[Hosted evidence](evidence/github-ci-results.json), [Full AI smoke artifact](evidence/github-full-ai-smoke-results.json), [chi tiết](FULL_AI_CI.md). Giới hạn trước đó về thiếu chấp thuận push/hosted CI đã được giải quyết. Không merge, không train, không bật clinical/model release, không publish image hoặc deploy production. Các gate model/data/clinical và HA/DR vẫn còn. Báo cáo/bằng chứng mới sau CI lưu cục bộ; chưa push thêm commit tài liệu.

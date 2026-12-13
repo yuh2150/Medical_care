@@ -52,7 +52,7 @@ ENV PYTHONPATH=/app:/app/src \
     LOG_LEVEL=INFO
 USER api
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "medical_ai.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["python", "-m", "medical_ai", "api", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM runtime AS ci
 USER root

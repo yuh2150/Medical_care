@@ -1,8 +1,7 @@
 import os
-from typing import Optional
 
-from medical_ai.platform.observability.logging_config import get_logger
 from medical_ai.application.ports import ModelRegistryPort
+from medical_ai.platform.observability.logging_config import get_logger
 
 logger = get_logger(__name__)
 
@@ -29,7 +28,7 @@ class MlflowModelRegistry(ModelRegistryPort):
         )
 
 
-def _setup_mlflow_tracking(tracking_uri: Optional[str]) -> None:
+def _setup_mlflow_tracking(tracking_uri: str | None) -> None:
     if tracking_uri:
         os.environ["MLFLOW_TRACKING_URI"] = tracking_uri
 
@@ -39,7 +38,7 @@ def set_model_alias(
     model_name: str,
     model_version: str,
     alias: str,
-    tracking_uri: Optional[str] = None,
+    tracking_uri: str | None = None,
 ) -> None:
     _setup_mlflow_tracking(tracking_uri)
     import mlflow
@@ -58,7 +57,7 @@ def transition_model_stage(
     model_version: str,
     stage: str,
     archive_existing_versions: bool = True,
-    tracking_uri: Optional[str] = None,
+    tracking_uri: str | None = None,
 ) -> None:
     _setup_mlflow_tracking(tracking_uri)
     import mlflow

@@ -57,7 +57,7 @@ class AdaptiveGraphRetriever:
                         self.graph.search(query=variant, filters=filters, limit=self.top_k, seed_texts=()),
                         timeout=min(3, self.timeout),
                     )
-                except Exception as exc:  # noqa: BLE001 - optional graph dependency, scope retained
+                except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
                     trace["attempts"].append({"query": variant, "error": type(exc).__name__})
                     continue
                 found = [

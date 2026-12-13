@@ -1,4 +1,5 @@
-from pathlib import Path
+"""Compatibility alias; implementation lives in medical_ai.ml.config.paths."""
+import sys
+from importlib import import_module
 
-CONFIG_FILE_PATH = Path("configs/config.yaml")
-PARAMS_FILE_PATH = Path("configs/params.yaml")
+sys.modules[__name__] = import_module("medical_ai.ml.config.paths")

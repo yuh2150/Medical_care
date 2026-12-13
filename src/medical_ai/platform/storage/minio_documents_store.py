@@ -6,11 +6,11 @@ from typing import BinaryIO
 from minio import Minio
 from minio.error import S3Error
 
-from src.core.errors import InvalidStoragePathError, StorageError
-from src.logs.logger import logger
+from medical_ai.core.errors import InvalidStoragePathError, StorageError
 from medical_ai.core.settings import ApplicationSettings
-from .documents_store import DocumentsStore
+from medical_ai.platform.observability.pipeline_logging import logger
 
+from .documents_store import DocumentsStore
 
 
 class MinioDocumentStore(DocumentsStore):
@@ -35,7 +35,7 @@ class MinioDocumentStore(DocumentsStore):
         )
 
     @classmethod
-    def from_settings(cls, settings: ApplicationSettings) -> "MinioDocumentStore":
+    def from_settings(cls, settings: ApplicationSettings) -> MinioDocumentStore:
         return cls(
             endpoint=settings.s3_endpoint_url or "",
             access_key=settings.s3_access_key or "",
@@ -58,7 +58,7 @@ class MinioDocumentStore(DocumentsStore):
                 f"Invalid storage path '{s3_path}'. Only s3:// scheme is supported."
             )
 
-        raw = normalized[len("s3://") :] if normalized.startswith("s3://") else normalized
+        raw = normalized.removeprefix("s3://")
         bucket, sep, key = raw.partition("/")
         if not sep or not bucket or not key:
             raise InvalidStoragePathError(
