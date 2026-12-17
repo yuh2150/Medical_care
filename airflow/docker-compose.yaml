@@ -1,5 +1,13 @@
 name: medicalcare-airflow-staging
 x-airflow: &airflow
+  restart: unless-stopped
+  init: true
+  cpus: 2
+  mem_limit: 2g
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: json-file
+    options: {max-size: '10m', max-file: '3'}
   image: medicalcare-airflow:py312
   build:
     context: ..
@@ -21,6 +29,13 @@ x-airflow: &airflow
   networks: [default]
 services:
   postgres:
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
     profiles: [airflow]
     image: postgres:16
     environment:
@@ -34,10 +49,12 @@ services:
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U airflow -d airflow_staging']
       interval: 2s
+      timeout: 3s
       retries: 30
   airflow-init:
     <<: *airflow
     profiles: [airflow]
+    restart: 'no'
     environment:
       <<: *environment
       AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:?Generate staging env}
@@ -78,6 +95,7 @@ services:
   airflow-verify:
     <<: *airflow
     profiles: [validation]
+    restart: 'no'
     command: [python, /opt/medicalcare/verify_runtime.py]
 networks:
   default:

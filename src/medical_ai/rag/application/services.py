@@ -71,6 +71,11 @@ SOURCE_METADATA_FIELDS = frozenset(
         "source_version",
         "reliability_basis",
         "title",
+        "doi",
+        "pmcid",
+        "pmid",
+        "article_type",
+        "document_license_text",
     }
 )
 
@@ -154,6 +159,7 @@ class CanonicalRagService:
 
     def managed_documents(self):
         from medical_ai.rag.application.managed_documents import ManagedDocuments
+
         return ManagedDocuments(self, self._repository, self._storage, self._index, self._sparse_index)
 
     def ingest(
@@ -613,6 +619,12 @@ class CanonicalRagService:
                 tenant_id=tenant_id, contexts=contexts, principal_ids=principal_ids, roles=roles
             )
             contexts = self._filter_contexts(contexts, retrieval_filters)
+            if contexts:
+                contexts = self._relevance_gate.apply_retrieved(contexts, query=question)
+                if not contexts:
+                    self._retrieval_observer.issue(kind="out_of_scope_low_relevance")
+                    status = "insufficient"
+                    return self._insufficient_evidence(abstention_reason="OUT_OF_SCOPE_LOW_RELEVANCE")
             if not contexts:
                 self._retrieval_observer.issue(kind="insufficient_evidence")
                 status = "insufficient"
@@ -799,8 +811,16 @@ class CanonicalRagService:
         return document
 
     @staticmethod
-    def _insufficient_evidence(*, provider_policy: str | None = None) -> AnswerResult:
-        provenance = {"outbound_provider_policy": provider_policy} if provider_policy else {}
+    def _insufficient_evidence(
+        *,
+        provider_policy: str | None = None,
+        abstention_reason: str | None = None,
+    ) -> AnswerResult:
+        provenance: dict[str, object] = {}
+        if provider_policy:
+            provenance["outbound_provider_policy"] = provider_policy
+        if abstention_reason:
+            provenance["abstention_reason"] = abstention_reason
         return AnswerResult(
             answer="Insufficient evidence was retrieved to answer this question.",
             citations=[],

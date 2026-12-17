@@ -17,7 +17,7 @@ def delayed_opensearch():
         def do_POST(self):
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
             response = requests.post(
-                "http://127.0.0.1:58001" + self.path, data=body, headers={"Content-Type": "application/json"}, timeout=5
+                "http://127.0.0.1:19201" + self.path, data=body, headers={"Content-Type": "application/json"}, timeout=5
             )
             response.raise_for_status()
             forwarded.set()

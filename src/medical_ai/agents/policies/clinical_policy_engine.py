@@ -23,19 +23,32 @@ class ClinicalPolicyEngine:
         r"(?:\b(?:mrn|medical record|patient record|patient id|dob)\b|"
         r"\b\d{3}-\d{2}-\d{4}\b|\b\d{9,}\b|"
         r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|"
-        r"\b(?:i have|my patient|my symptoms|tôi|bệnh nhân)\b)", re.IGNORECASE,
+        r"\b(?:i have|my patient|my symptoms|tôi|bệnh nhân)\b)",
+        re.IGNORECASE,
     )
 
     def preflight(self, request: AgentRequest) -> str | None:
         if request.patient_id and request.purpose not in ALLOWED_PURPOSES:
             return "patient_context"
         content = "\n".join(value for value in (request.message, request.claim_text) if value)
+        if request.skin_context is not None:
+            content += "\n" + request.skin_context.model_dump_json(exclude_none=True)
         risk = MedicalSafetyGate().question_risk(content)
         if risk == "emergency":
             return "emergency"
         if risk is not None:
             return "clinical_handoff"
-        if self._patient_context.search(content):
+        # Allow only the bounded image-intake phrase. PII, prescriptions, emergency and
+        # other patient-specific statements still follow the unchanged checks above/below.
+        patient_content = content
+        if request.image_uri or request.image_uris:
+            patient_content = re.sub(
+                r"\b(?:tôi (?:đang )?bị bệnh gì|what (?:skin )?(?:disease|condition) do i have)\b",
+                "skin image research candidates",
+                content,
+                flags=re.IGNORECASE,
+            )
+        if self._patient_context.search(patient_content):
             return "patient_context"
         return None
 

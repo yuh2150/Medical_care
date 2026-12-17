@@ -64,13 +64,13 @@ def main():
     )
     add(
         "Skin ML",
-        "ViT training/inference",
+        "SCIN EfficientNet-B0 training/inference",
         "Fresh checkpoint + independent target quality",
         "new checkpoint runs, quality gate fails",
         1,
         0.75,
         0.5,
-        "src/medical_ai/ml/infrastructure/local_vit.py",
+        "src/medical_ai/ml/infrastructure/local_skin.py",
         task_evidence("skin_training_standard20"),
         "Suspended training; accuracy/F1/latency gates unmet",
     )
@@ -617,20 +617,20 @@ def main():
         "25_FINAL_AI_PROJECT_STATUS.md",
         "## Overall AI/ML Completion\n\n**"
         + str(round(overall, 2))
-        + "% theo rubric engineering**, không phải clinical release readiness.\n\n"
+        + "% theo rubric engineering**, khÃƒÂ´ng phÃ¡ÂºÂ£i clinical release readiness.\n\n"
         + table(
             ["Module", "Weight", "Score"],
             [[k, f"{v['weight'] * 100:.0f}%", f"{v['score']:.2f}%"] for k, v in modules.items()],
         )
-        + "\n\n## Các dimensions không cộng lặp vào Overall\n\n"
+        + "\n\n## CÃƒÂ¡c dimensions khÃƒÂ´ng cÃ¡Â»â„¢ng lÃ¡ÂºÂ·p vÃƒÂ o Overall\n\n"
         + table(
-            ["Dimension", "Score", "Cách kiểm tra"],
+            ["Dimension", "Score", "CÃƒÂ¡ch kiÃ¡Â»Æ’m tra"],
             [
                 [k, f"{v['score_percent']:.2f}%", "Acceptance atoms/evidence trong completion_assessment.json"]
                 for k, v in dimensions.items()
             ],
         )
-        + "\n\n## Bảng acceptance từng sub-feature\n\n"
+        + "\n\n## BÃ¡ÂºÂ£ng acceptance tÃ¡Â»Â«ng sub-feature\n\n"
         + table(
             [
                 "Module",
@@ -662,7 +662,7 @@ def main():
                 for r in rows
             ],
         )
-        + "\n\nCác atom0,25/0,5/0,75 là partial credit có giải thích, không phải probability. Medical Validation0% giữ độc lập dù engineeringcompletion cao hơn. Evidence có thể là lịch sử; lateststatus/receipt phải được kiểm tra trước demo.",
+        + "\n\nCÃƒÂ¡c atom0,25/0,5/0,75 lÃƒÂ  partial credit cÃƒÂ³ giÃ¡ÂºÂ£i thÃƒÂ­ch, khÃƒÂ´ng phÃ¡ÂºÂ£i probability. Medical Validation0% giÃ¡Â»Â¯ Ã„â€˜Ã¡Â»â„¢c lÃ¡ÂºÂ­p dÃƒÂ¹ engineeringcompletion cao hÃ†Â¡n. Evidence cÃƒÂ³ thÃ¡Â»Æ’ lÃƒÂ  lÃ¡Â»â€¹ch sÃ¡Â»Â­; lateststatus/receipt phÃ¡ÂºÂ£i Ã„â€˜Ã†Â°Ã¡Â»Â£c kiÃ¡Â»Æ’m tra trÃ†Â°Ã¡Â»â€ºc demo.",
     )
     record_task(
         "ai_completion_assessment",

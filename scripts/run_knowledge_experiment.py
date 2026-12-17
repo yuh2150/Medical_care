@@ -50,18 +50,23 @@ QUERIES = {
     "nci-prevention": ["skin cancer prevention", "phòng ngừa ung thư da"],
     "pmc-vietnam-diabetes": ["quality of life diabetic complications Vietnamese patients"],
     "moh-older-person-care": ["tiêu chuẩn chăm sóc người cao tuổi", "older people care standards Vietnam"],
+    "paper-acne-2024": ["acne vulgaris management", "điều trị mụn trứng cá"],
+    "paper-ad-2024": ["atopic dermatitis treatment", "viêm da cơ địa"],
+    "paper-psoriasis-2025": ["psoriasis pathophysiology", "bệnh vảy nến"],
 }
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ingest-only", action="store_true")
+    parser.add_argument("--manifest", type=Path, default=Path("artifacts/knowledge/v2/manifest.json"))
+    parser.add_argument("--tenant", help="Explicit tenant for this isolated research ingestion")
     args = parser.parse_args()
     torch.set_num_threads(4)
     run_id = uuid4().hex
     output = Path("artifacts/evidence/knowledge_advanced") / run_id
     output.mkdir(parents=True, exist_ok=True)
-    tenant = "kb-" + run_id[:16]
+    tenant = args.tenant or "kb-" + run_id[:16]
     criteria = [
         "Actual licensed documents indexed through canonical semantic pipeline",
         "Provenance remains attached and approvals stay draft",
@@ -71,22 +76,26 @@ def main() -> None:
     if args.ingest_only:
         criteria = criteria[:2]
     record_task("kb_semantic_ingestion", "IN_PROGRESS", acceptance=criteria)
-    os.environ.update(
-        S3_ENDPOINT_URL="http://127.0.0.1:58000",
-        S3_ACCESS_KEY="isolated-test",
-        S3_SECRET_KEY="isolated-test-only-password",
-        S3_BUCKET="knowledge-" + run_id,
-        OTEL_TRACING_ENABLED="false",
-        HF_HUB_OFFLINE="1",
-    )
+    for key, value in {
+        "S3_ENDPOINT_URL": "http://127.0.0.1:58000",
+        "S3_ACCESS_KEY": "isolated-test",
+        "S3_SECRET_KEY": "isolated-test-only-password",
+    }.items():
+        os.environ.setdefault(key, value)
+    os.environ.update(S3_BUCKET="knowledge-" + run_id, OTEL_TRACING_ENABLED="false", HF_HUB_OFFLINE="1")
     store = S3ObjectStore(ApplicationSettings.from_env())
     store._client.create_bucket(Bucket=os.environ["S3_BUCKET"])
     repository = PostgresDocumentRepository(
-        "postgresql+psycopg2://medicalcare_test:isolated-test-only@127.0.0.1:55434/medicalcare_test"
+        os.environ.get(
+            "DATABASE_URL", "postgresql+psycopg2://medicalcare_test:isolated-test-only@127.0.0.1:55434/medicalcare_test"
+        )
     )
     repository.create_schema()
-    index = QdrantVectorIndex(url="http://127.0.0.1:56333", collection_name="knowledge_" + run_id)
-    sparse = OpenSearchBm25Retriever(url="http://127.0.0.1:58001", index_name="knowledge-" + run_id)
+    index = QdrantVectorIndex(
+        url=os.environ.get("QDRANT_URL", "http://127.0.0.1:56333"), collection_name="knowledge_" + run_id
+    )
+    sparse_url = os.environ.get("OPENSEARCH_URL", "http://127.0.0.1:19201")
+    sparse = OpenSearchBm25Retriever(url=sparse_url, index_name="knowledge-" + run_id)
     embeddings = BgeM3Embedding(model_name="artifacts/models/bge-m3")
     embeddings._load_model().max_seq_length = 512
     dense = QdrantDenseRetriever(index=index, embeddings=embeddings)
@@ -116,7 +125,7 @@ def main() -> None:
         semantic_chunker=SemanticChunker(embeddings),
         query_processor=MedicalQueryProcessor(),
     )
-    manifest_path = Path("artifacts/knowledge/v2/manifest.json")
+    manifest_path = args.manifest
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     documents, records = {}, []
     for source in manifest["records"]:
@@ -144,6 +153,13 @@ def main() -> None:
             publisher_url=source["url"], publisher_raw_sha256=source["raw_sha256"], source_version=source["version"]
         )
         metadata["title"] = source.get("title", source["source_id"])
+        metadata.update(
+            {
+                key: source[key]
+                for key in ("doi", "pmcid", "pmid", "article_type", "document_license_text")
+                if source.get(key)
+            }
+        )
         ingested = service.ingest(
             tenant_id=tenant,
             source_name=source["source_id"] + ".md",
@@ -165,7 +181,7 @@ def main() -> None:
             }
         )
         print(f"Semantic ingest {source['source_id']}: {len(chunks)} chunks, draft", flush=True)
-    requests.post(f"http://127.0.0.1:58001/knowledge-{run_id}/_refresh", timeout=10).raise_for_status()
+    requests.post(f"{sparse_url}/knowledge-{run_id}/_refresh", timeout=10).raise_for_status()
     if args.ingest_only:
         path = output / "result.json"
         path.write_text(

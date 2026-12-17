@@ -46,6 +46,9 @@ class ImagePredictResponse(BaseModel):
     abstained: bool = False
     abstention_reason: str | None = None
     probabilities: dict[str, float] = Field(default_factory=dict)
+    auxiliary_predictions: dict = Field(default_factory=dict)
+    class_details: list[dict] = Field(default_factory=list)
+    uncertainty: dict = Field(default_factory=dict)
     model_name: str | None = None
     model_version: str | None = None
     model_alias: str | None = None

@@ -30,12 +30,13 @@ def test_pipeline_thresholds_match_existing_acceptance_without_training():
     import hashlib
 
     from medical_ai.ml.config.acceptance import load_acceptance
+
     root = Path(__file__).resolve().parents[2]
     config = yaml.safe_load((root / "configs/pipeline/evaluation.yaml").read_text())["model_evaluation"]
-    acceptance = json.loads((root / "configs/skin_v2_acceptance.json").read_text())
+    acceptance = json.loads((root / "configs/skin_acceptance.json").read_text())
     loaded, digest = load_acceptance()
     assert loaded == acceptance
-    assert digest == hashlib.sha256((root / "configs/skin_v2_acceptance.json").read_bytes()).hexdigest()
+    assert digest == hashlib.sha256((root / "configs/skin_acceptance.json").read_bytes()).hexdigest()
     for name in ("min_accuracy", "min_macro_f1", "min_macro_recall", "min_auc", "max_ece"):
         assert config[name] == acceptance[name]
     assert config["max_latency_ms"] + config["latency_tolerance_ms"] == acceptance["max_latency_ms"]

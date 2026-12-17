@@ -1,179 +1,86 @@
-from __future__ import annotations
+"""Lightweight gated SCIN scheduler entry points; no training libraries imported during DAG parsing."""
 
-import json
 import os
-import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
 
-from medical_ai.orchestration.airflow.config import load_runtime_config
-from medical_ai.orchestration.airflow.logging_utils import get_task_logger, log_task_success
 from medical_ai.orchestration.airflow.safety import require_training_enabled
 
-if TYPE_CHECKING:
-    from medical_ai.ml.config.configuration import ConfigurationManager
-    from medical_ai.ml.domain.artifacts import DataIngestionArtifact, DataTransformationArtifact, DataValidationArtifact
 
-logger = get_task_logger(__name__)
+def _load_mlflow_tracking_uri():
+    return os.getenv("AIRFLOW_MLFLOW_TRACKING_URI", "")
 
 
-def _apply_mlflow_override(config_obj, mlflow_tracking_uri: str) -> None:
-    if mlflow_tracking_uri:
-        config_obj.mlflow_tracking_uri = mlflow_tracking_uri
+def _settings():
+    import yaml
+
+    root = Path(__file__).resolve().parents[4]
+    profile = os.getenv("SKIN_TRAINING_CONFIG", "configs/skin22.yaml")
+    return root, yaml.safe_load((root / profile).read_text())
 
 
-def _artifact_to_dict[T](artifact: T) -> dict:
-    if hasattr(artifact, "model_dump"):
-        return artifact.model_dump()
-    if hasattr(artifact, "__dict__"):
-        return dict(artifact.__dict__)
-    raise TypeError(f"Unsupported artifact type: {type(artifact)!r}")
-
-
-def _run_task[T](task_name: str, fn: Callable[[], T]) -> dict:
+def run_data_ingestion():
     require_training_enabled()
-    logger.info("Starting task: %s", task_name)
-    started = time.perf_counter()
-    try:
-        artifact = fn()
-        log_task_success(task_name, started)
-        return _artifact_to_dict(artifact)
-    except Exception:
-        logger.exception("Task failed: %s", task_name)
-        raise
+    from medical_ai.ml.skin.data import inspect
 
+    root, cfg = _settings()
+    if cfg.get("dataset") == "SKIN22":
+        from medical_ai.ml.skin.data import save
+        from medical_ai.ml.skin.skin22 import source_rows
 
-def _build_ingestion_artifact(config_manager: ConfigurationManager) -> DataIngestionArtifact:
-    from medical_ai.ml.domain.artifacts import DataIngestionArtifact
-    config = config_manager.get_data_ingestion_config()
-    return DataIngestionArtifact(
-        zip_file_path=config.local_data_file,
-        extracted_dir=config.unzip_dir,
-        metadata_csv_path=f"{config.unzip_dir}/HAM10000_metadata.csv",
-        image_part_1_dir=f"{config.unzip_dir}/HAM10000_images_part_1",
-        image_part_2_dir=f"{config.unzip_dir}/HAM10000_images_part_2",
-        status_file=config.status_file,
-        message="Loaded ingestion artifact from disk.",
+        frame, receipt = source_rows(root / cfg["data"]["source"])
+        receipt["scope"] = "FOLDER_AUDIT_ONLY"
+        receipt["images"] = len(frame)
+        save(root / ".cache/skin/labels.json", receipt)
+        return receipt
+    if cfg.get("dataset") == "PASSION":
+        from medical_ai.ml.skin.data import save
+        from medical_ai.ml.skin.passion import metadata
+
+        _, receipt = metadata(root / cfg["data"]["source"])
+        save(root / ".cache/skin/labels.json", receipt)
+        return receipt
+    return inspect(
+        root / cfg["data"]["source"],
+        root / ".cache/skin/labels.json",
+        minimum_cases=cfg["data"]["minimum_cases_per_class"],
     )
 
 
-def _build_validation_artifact(config_manager: ConfigurationManager) -> DataValidationArtifact:
-    from medical_ai.ml.domain.artifacts import DataValidationArtifact
-    config = config_manager.get_data_validation_config()
-    report_path = Path(config.report_file)
-    if not report_path.exists():
-        raise FileNotFoundError(f"Validation report not found: {report_path}")
+def run_data_validation():
+    require_training_enabled()
+    from medical_ai.ml.skin.data import validate_manifest
 
-    with report_path.open("r", encoding="utf-8") as f:
-        report = json.load(f)
+    root, cfg = _settings()
+    _, receipt = validate_manifest(root / cfg["data"]["dataset"])
+    return receipt
 
-    return DataValidationArtifact(
-        metadata_csv_path=report.get("metadata_path", ""),
-        report_file_path=str(report_path),
-        num_rows=int(report.get("num_rows", 0)),
-        num_missing_by_column=report.get("num_missing_by_column", {}),
-        num_images_expected=int(report.get("num_images_expected", 0)),
-        num_images_found=int(report.get("num_images_found", 0)),
-        num_images_missing=int(report.get("num_images_missing", 0)),
-        is_valid=bool(report.get("is_valid", False)),
-        message="Loaded validation artifact from report.",
+
+def run_data_transformation():
+    # The manifest is already split; augmentation occurs only inside the training loader.
+    return run_data_validation()
+
+
+def run_model_training():
+    require_training_enabled()
+    from medical_ai.ml.skin.pipeline import train
+
+    root, cfg = _settings()
+    output = Path(
+        os.environ.get("SKIN_TRAIN_OUTPUT", os.environ.get("SCIN_TRAIN_OUTPUT", str(root / "artifacts/skin22/model")))
+    )
+    approval = os.getenv("SKIN_TRAINING_APPROVAL")
+    return train(
+        root / cfg["data"]["dataset"], output, cfg, execute=True, approval=Path(approval) if approval else None
     )
 
 
-def _build_transformation_artifact(config_manager: ConfigurationManager) -> DataTransformationArtifact:
-    from medical_ai.ml.domain.artifacts import DataTransformationArtifact
-    config = config_manager.get_data_transformation_config()
-    root_dir = config.root_dir
-    return DataTransformationArtifact(
-        train_dir=f"{root_dir}/train",
-        val_dir=f"{root_dir}/val",
-        test_dir=f"{root_dir}/test",
-        train_manifest_path=f"{root_dir}/train/manifest.csv",
-        val_manifest_path=f"{root_dir}/val/manifest.csv",
-        test_manifest_path=f"{root_dir}/test/manifest.csv",
-        message="Loaded transformation artifact from disk.",
+def run_model_evaluation():
+    require_training_enabled()
+    from medical_ai.ml.skin.pipeline import calibrate, evaluate
+
+    root, cfg = _settings()
+    model = Path(
+        os.environ.get("SKIN_TRAIN_OUTPUT", os.environ.get("SCIN_TRAIN_OUTPUT", str(root / "artifacts/skin22/model")))
     )
-
-
-def _load_mlflow_tracking_uri() -> str:
-    runtime = load_runtime_config()
-    uri = str(runtime.get("mlflow_tracking_uri") or "")
-    if uri:
-        os.environ["MLFLOW_TRACKING_URI"] = uri
-    return uri
-
-
-def run_data_ingestion() -> dict:
-    def _execute():
-        from medical_ai.ml.components.data_ingestion import DataIngestion
-        from medical_ai.ml.config.configuration import ConfigurationManager
-        mlflow_uri = _load_mlflow_tracking_uri()
-        config_manager = ConfigurationManager()
-        config = config_manager.get_data_ingestion_config()
-        _apply_mlflow_override(config, mlflow_uri)
-        ingestion = DataIngestion(config)
-        return ingestion.initiate_data_ingestion()
-
-    return _run_task("data_ingestion", _execute)
-
-
-def run_data_validation() -> dict:
-    def _execute():
-        from medical_ai.ml.components.data_validation import DataValidation
-        from medical_ai.ml.config.configuration import ConfigurationManager
-        mlflow_uri = _load_mlflow_tracking_uri()
-        config_manager = ConfigurationManager()
-        validation_config = config_manager.get_data_validation_config()
-        _apply_mlflow_override(validation_config, mlflow_uri)
-        ingestion_artifact = _build_ingestion_artifact(config_manager)
-        validator = DataValidation(validation_config, ingestion_artifact)
-        return validator.initiate_data_validation()
-
-    return _run_task("data_validation", _execute)
-
-
-def run_data_transformation() -> dict:
-    def _execute():
-        from medical_ai.ml.components.data_transformation import DataTransformation
-        from medical_ai.ml.config.configuration import ConfigurationManager
-        mlflow_uri = _load_mlflow_tracking_uri()
-        config_manager = ConfigurationManager()
-        transform_config = config_manager.get_data_transformation_config()
-        _apply_mlflow_override(transform_config, mlflow_uri)
-        ingestion_artifact = _build_ingestion_artifact(config_manager)
-        validation_artifact = _build_validation_artifact(config_manager)
-        transformer = DataTransformation(transform_config, ingestion_artifact, validation_artifact)
-        return transformer.initiate_data_transformation()
-
-    return _run_task("data_transformation", _execute)
-
-
-def run_model_training() -> dict:
-    def _execute():
-        from medical_ai.ml.components.model_trainer import ModelTrainer
-        from medical_ai.ml.config.configuration import ConfigurationManager
-        mlflow_uri = _load_mlflow_tracking_uri()
-        config_manager = ConfigurationManager()
-        trainer_config = config_manager.get_model_trainer_config()
-        _apply_mlflow_override(trainer_config, mlflow_uri)
-        data_artifact = _build_transformation_artifact(config_manager)
-        trainer = ModelTrainer(trainer_config, data_artifact)
-        return trainer.initiate_model_trainer()
-
-    return _run_task("model_training", _execute)
-
-
-def run_model_evaluation() -> dict:
-    def _execute():
-        from medical_ai.ml.components.model_evaluator import ModelEvaluator
-        from medical_ai.ml.config.configuration import ConfigurationManager
-        mlflow_uri = _load_mlflow_tracking_uri()
-        config_manager = ConfigurationManager()
-        eval_config = config_manager.get_model_evaluation_config()
-        _apply_mlflow_override(eval_config, mlflow_uri)
-        data_artifact = _build_transformation_artifact(config_manager)
-        evaluator = ModelEvaluator(eval_config, data_artifact)
-        return evaluator.initiate_model_evaluation()
-
-    return _run_task("model_evaluation", _execute)
+    calibrate(root / cfg["data"]["dataset"], model)
+    return evaluate(root / cfg["data"]["dataset"], model)

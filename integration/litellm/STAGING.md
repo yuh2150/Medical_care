@@ -44,3 +44,9 @@ node ../medicalcare-client/scripts/e2e/staging/litellm.cjs
 Script không reset database/volume/key, không trigger DAG hoặc đăng ký startup task hệ điều hành. Runtime config/key/log/PID chỉ nằm trong `.cache/litellm-staging`. Restart process demo khi thay model/profile; script giữ process đã ready để tránh làm mất kết nối đang dùng.
 
 Monitoring: [Grafana](http://localhost:13301), [Prometheus](http://localhost:19090), [Airflow](http://localhost:18080). Login monitoring theo [runbook RAG staging](../rag_staging/README.md).
+
+
+Cập nhật Docker 2026-12-14: ingestion và Skin/Knowledge API đã có container riêng;
+Core gateway dùng upstream Docker DNS động và audit volume bền. Companion demo
+18802/LiteLLM vẫn là profile riêng, không được đồng nhất với KB y khoa đã duyệt.
+Xem [runbook Docker hiện tại](../../../DOCKER.md).

@@ -50,9 +50,13 @@ async def create_inference_job(
         if existing:
             if existing.request_hash != request_hash:
                 raise HTTPException(status_code=409, detail="Idempotency-Key reused with different image")
-            return JobCreateResponse(job_id=existing.job_id, status="queued", input_uri=f"image:{existing.job_id}",
-                                     image_id=existing.job_id,
-                                     created_at=existing.created_at)
+            return JobCreateResponse(
+                job_id=existing.job_id,
+                status="queued",
+                input_uri=f"image:{existing.job_id}",
+                image_id=existing.job_id,
+                created_at=existing.created_at,
+            )
     job_id = uuid.uuid4().hex
     tenant_namespace = hashlib.sha256(principal.tenant_id.encode()).hexdigest()
     object_key = f"inference/{tenant_namespace}/{job_id}/image{suffix}"
@@ -60,11 +64,19 @@ async def create_inference_job(
     now = datetime.now(UTC)
     try:
         with container.unit_of_work() as uow:
-            uow.jobs.add(InferenceJob(
-                job_id=job_id, status="queued", input_uri=input_uri, created_at=now, updated_at=now,
-                tenant_id=principal.tenant_id, owner_id=principal.subject,
-                idempotency_hash=key_hash, request_hash=request_hash,
-            ))
+            uow.jobs.add(
+                InferenceJob(
+                    job_id=job_id,
+                    status="queued",
+                    input_uri=input_uri,
+                    created_at=now,
+                    updated_at=now,
+                    tenant_id=principal.tenant_id,
+                    owner_id=principal.subject,
+                    idempotency_hash=key_hash,
+                    request_hash=request_hash,
+                )
+            )
             uow.commit()
     except JobPersistenceConflict:
         if key_hash is None:
@@ -75,9 +87,13 @@ async def create_inference_job(
             raise
         if existing.request_hash != request_hash:
             raise HTTPException(status_code=409, detail="Idempotency-Key reused with different image") from None
-        return JobCreateResponse(job_id=existing.job_id, status="queued", input_uri=f"image:{existing.job_id}",
-                                 image_id=existing.job_id,
-                                 created_at=existing.created_at)
+        return JobCreateResponse(
+            job_id=existing.job_id,
+            status="queued",
+            input_uri=f"image:{existing.job_id}",
+            image_id=existing.job_id,
+            created_at=existing.created_at,
+        )
     try:
         container.enqueue_inference_job(job_id, input_uri)
     except Exception as exc:  # noqa: BLE001 - retain existing third-party failure boundary
@@ -93,7 +109,12 @@ async def create_inference_job(
 
 
 @router.post("/predict", response_model=ImagePredictResponse)
-async def predict_image(request: Request, file: UploadFile = File(...), container=Depends(get_container), principal: Principal = Depends(auth_guard)):
+async def predict_image(
+    request: Request,
+    file: UploadFile = File(...),
+    container=Depends(get_container),
+    principal: Principal = Depends(auth_guard),
+):
     require_scope(principal, "ml:infer")
     require_role(principal, {"clinical_user", "clinician", "admin", "service"})
     content, mime, suffix = await validated_skin_image(file)
@@ -124,19 +145,25 @@ async def predict_image(request: Request, file: UploadFile = File(...), containe
 
     if result is None:
         return ImagePredictResponse(
-            input_uri=f"image:{image_id}", image_id=image_id,
+            input_uri=f"image:{image_id}",
+            image_id=image_id,
             inference_id=analysis.inference_id if analysis else None,
             status=analysis.status if analysis else "MODEL_UNAVAILABLE",
-            predictions={}, duration_ms=0.0,
+            predictions={},
+            duration_ms=0.0,
             gradcam_artifact_id=analysis.gradcam_artifact_id if analysis else None,
             explanation_status=analysis.explanation_status if analysis else "EXPLANATION_UNAVAILABLE",
             warnings=list(analysis.warnings) if analysis else ["Model runtime is unavailable."],
         )
     return ImagePredictResponse(
-        input_uri=f"image:{image_id}", image_id=image_id,
+        input_uri=f"image:{image_id}",
+        image_id=image_id,
         inference_id=analysis.inference_id if analysis else result.request_id,
         status=analysis.status if analysis else result.status,
         predictions=result.to_public_dict(),
+        auxiliary_predictions=result.auxiliary_predictions,
+        class_details=result.class_details,
+        uncertainty=result.uncertainty,
         duration_ms=float(result.duration_ms or 0.0),
         predicted_class=result.predicted_class,
         confidence=result.confidence,
@@ -189,9 +216,14 @@ async def delete_vision_artifact(
     require_scope(principal, "ml:infer")
     require_role(principal, {"admin", "service"})
     service = getattr(container, "skin_analysis_service", None)
-    deleted = service.delete_artifact(
-        tenant_id=principal.tenant_id, artifact_id=artifact_id,
-    ) if service else False
+    deleted = (
+        service.delete_artifact(
+            tenant_id=principal.tenant_id,
+            artifact_id=artifact_id,
+        )
+        if service
+        else False
+    )
     if not deleted:
         raise HTTPException(status_code=404, detail="Vision artifact not found")
     return Response(status_code=204)

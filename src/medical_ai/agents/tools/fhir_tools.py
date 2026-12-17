@@ -21,7 +21,12 @@ class FhirTool:
         self._adapter = adapter
 
     def execute(self, request: AgentRequest) -> ToolResult:
-        raise RuntimeError("FHIR agent requests require a subject-specific application contract")
+        return ToolResult(
+            tool_name=self.name,
+            status="unavailable",
+            data={"reason": "FHIR integration is not configured in this deployment"},
+            error_code="capability_unavailable",
+        )
 
 
 def create_fhir_tool_if_ready(

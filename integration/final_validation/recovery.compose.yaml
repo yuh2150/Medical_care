@@ -6,21 +6,79 @@ services:
       POSTGRES_USER: final_test
       POSTGRES_PASSWORD: isolated-final-test-only
       POSTGRES_DB: final_recovery
-    ports: ['127.0.0.1:55437:5432']
-    tmpfs: [/var/lib/postgresql/data]
+    ports:
+    - 127.0.0.1:55437:5432
+    tmpfs:
+    - /var/lib/postgresql/data
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U final_test -d final_recovery']
+      test:
+      - CMD-SHELL
+      - pg_isready -U final_test -d final_recovery
       interval: 2s
       retries: 30
+      timeout: 5s
+    restart: 'no'
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   minio:
-    image: minio/minio:latest
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     command: server /data
     environment:
       MINIO_ROOT_USER: final-test
       MINIO_ROOT_PASSWORD: isolated-final-test-only-password
-    ports: ['127.0.0.1:59002:9000']
-    tmpfs: [/data]
+    ports:
+    - 127.0.0.1:59002:9000
+    tmpfs:
+    - /data
+    restart: 'no'
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -fsS
+      - http://localhost:9000/minio/health/ready
+      interval: 10s
+      timeout: 5s
+      retries: 10
   qdrant:
     image: qdrant/qdrant:v1.13.6
-    ports: ['127.0.0.1:56337:6333']
-    tmpfs: [/qdrant/storage]
+    ports:
+    - 127.0.0.1:56337:6333
+    tmpfs:
+    - /qdrant/storage
+    restart: 'no'
+    cpus: 1
+    mem_limit: 1g
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - -ec
+      - 'exec 3<>/dev/tcp/127.0.0.1/6333; printf "GET /readyz HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r response <&3;
+        [[ "$$response" == *" 200 "* ]]'
+      interval: 10s
+      timeout: 5s
+      retries: 10

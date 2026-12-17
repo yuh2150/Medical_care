@@ -70,7 +70,7 @@ def main():
     response.raise_for_status()
     vector_count = response.json()["result"]["count"]
     response = requests.post(
-        f"http://127.0.0.1:58001/knowledge-{checkpoint['run_id']}/_count",
+        f"http://127.0.0.1:19201/knowledge-{checkpoint['run_id']}/_count",
         json={"query": {"term": {"tenant_id": checkpoint["tenant"]}}},
         timeout=10,
     )

@@ -12,10 +12,10 @@ He thong gom 3 lop chinh:
 
 ## End-to-end flow
 
-1. Data ingestion tai ham10000 (Kaggle) ve artifacts/data_ingestion.
+1. Skin preparation validates Google SCIN into artifacts/scin/prepared (case and duplicate grouping).
 2. Data validation kiem tra metadata + anh, ghi report vao artifacts/data_validation.
 3. Data transformation tao split train/val/test va transforms_config.json.
-4. Training huan luyen ViT, luu checkpoint va log MLflow.
+4. SCIN training uses EfficientNet-B0, separate calibration and explicit held-out evaluation; see ../SKIN_ANALYSIS.md.
 5. Evaluation tinh metrics + quality gate + report (metrics.json, quality_gate.json, confusion_matrix, calibration...).
 6. Registry dang ky model vao MLflow Registry, gan alias (champion/candidate/shadow).
 7. Packaging tao model artifacts (torchscript/onnx/mlflow pyfunc).

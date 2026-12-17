@@ -116,7 +116,7 @@ class ConversationWorkflow:
             )
         self.registry.authorize(call, actor)
         if call.tool in WRITES:
-            if call.tool in {"get_appointment", "cancel_appointment", "reschedule_appointment", "appointment_reminder"}:
+            if call.tool in {"cancel_appointment", "reschedule_appointment", "appointment_reminder"}:
                 self.core.run("get_appointment", {"appointmentId": call.arguments.appointmentId}, token)
             if call.tool in {"book_appointment", "reschedule_appointment"}:
                 self.availability(call, token)

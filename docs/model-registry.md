@@ -1,3 +1,7 @@
+# SCIN release status
+
+No SCIN checkpoint is qualified or registered for clinical use. The generic registry interface below remains available; promotion requires independent approval. See [Skin Analysis](../SKIN_ANALYSIS.md).
+
 # MLflow Tracking + Model Registry
 
 Muc tieu: giai thich ro model lifecycle.
@@ -21,7 +25,7 @@ MLflow log:
 
 ## Artifacts luu o dau
 
-- artifacts/experiments/vit_ham10000/* (training outputs)
+- artifacts/scin/model/* (training outputs)
 - artifacts/reports/model_evaluation/* (metrics, quality gate)
 - artifacts/reports/model_registry/registry_result.json
 - artifacts/packages/model/* (packaged model)
@@ -55,4 +59,4 @@ Alias mac dinh:
 - artifacts/reports/model_registry/registry_result.json
 - artifacts/reports/model_evaluation/quality_gate.json
 - artifacts/reports/model_evaluation/metrics.json
-- artifacts/experiments/vit_ham10000/mlflow_run.json
+- artifacts/scin/model/mlflow_run.json

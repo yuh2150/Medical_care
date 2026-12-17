@@ -93,7 +93,7 @@ async def development_case(case, runtime, filters):
         dense = await runtime["dense"].search(query=query.dense_query, filters=filters, limit=60)
         for boost in (1.0, 2.0):
             sparse_adapter = OpenSearchBm25Retriever(
-                url="http://127.0.0.1:58001",
+                url="http://127.0.0.1:19201",
                 index_name="knowledge-" + runtime["checkpoint"]["run_id"],
                 title_boost=boost,
             )
@@ -115,7 +115,7 @@ async def development_case(case, runtime, filters):
 async def observed_run(mode, case, runtime, filters, selected):
     query = process(case["question"], selected["query_expansion"])
     sparse = OpenSearchBm25Retriever(
-        url="http://127.0.0.1:58001",
+        url="http://127.0.0.1:19201",
         index_name="knowledge-" + runtime["checkpoint"]["run_id"],
         title_boost=selected["title_boost"],
     )

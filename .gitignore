@@ -269,3 +269,6 @@ backups/
 *.sql.gz
 *.sql.zip
 *.bak
+
+# Local reference notebook contains embedded dataset images and unverified source licensing
+skin-disease-classification-with-efficientnet.ipynb

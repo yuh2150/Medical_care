@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
@@ -53,7 +54,7 @@ from medical_ai.rag.application.graph_retrieval import GraphHybridRetriever
 from medical_ai.rag.application.medical_query import MedicalQueryProcessor
 from medical_ai.rag.application.provider_policy import OutboundLlmPolicy
 from medical_ai.rag.application.rank_blending import BlendedCandidateReranker
-from medical_ai.rag.application.retrieval import ContextBuilder, HybridRetriever
+from medical_ai.rag.application.retrieval import ContextBuilder, HybridRetriever, RelevanceGate
 from medical_ai.rag.application.semantic_chunking import SemanticChunker
 from medical_ai.rag.application.services import CanonicalRagService
 from medical_ai.rag.infrastructure.llm.openai import OpenAiCompatibleLlm
@@ -94,6 +95,15 @@ class ApplicationContainer:
     def preload_model(self) -> None:
         """Resolve and cache the configured MLflow model during application startup."""
         self.model_predictor.load()
+
+    def close(self) -> None:
+        """Release bounded thread pools and reusable HTTP clients on shutdown."""
+        if hasattr(self.agent_runner, "close"):
+            self.agent_runner.close()
+        for attr in ("embedding", "llm"):
+            dep = getattr(self.rag_service, attr, None)
+            if dep is not None and hasattr(dep, "close"):
+                dep.close()
 
     def enqueue_inference_job(self, job_id: str, input_uri: str) -> None:
         # Delay the worker import to keep API boot independent of Celery runtime setup.
@@ -201,6 +211,11 @@ def build_container(settings: ApplicationSettings | None = None) -> ApplicationC
             max_chunks=settings.rag_final_top_k,
             max_chunks_per_document=settings.rag_context_document_quota if settings.rag_medical_query_enabled else None,
             token_budget=settings.rag_context_token_budget,
+        ),
+        relevance_gate=RelevanceGate(
+            enabled=os.getenv("RAG_RELEVANCE_GATE_ENABLED", "true").strip().lower() != "false",
+            threshold=0.0,
+            min_term_overlap=1,
         ),
         sparse_index=sparse,
         retrieval_observer=PrometheusRagRetrievalObserver(),

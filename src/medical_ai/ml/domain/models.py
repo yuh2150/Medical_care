@@ -54,9 +54,7 @@ class PredictionResult:
     raw_model_score: float | None = None
     calibrated_confidence: float | None = None
     calibration_status: str = "CALIBRATION_UNAVAILABLE"
-    status: Literal[
-        "PREDICTED", "ABSTAINED", "OUT_OF_SCOPE", "INVALID_IMAGE", "MODEL_UNAVAILABLE"
-    ] = "PREDICTED"
+    status: Literal["PREDICTED", "ABSTAINED", "OUT_OF_SCOPE", "INVALID_IMAGE", "MODEL_UNAVAILABLE"] = "PREDICTED"
     abstained: bool = False
     abstention_reason: str | None = None
     model_artifact_hash: str | None = None
@@ -67,6 +65,9 @@ class PredictionResult:
     reliability_policy_version: str = "vision-reliability-v1"
     abstention_reasons: tuple[str, ...] = ()
     warnings: tuple[str, ...] = ()
+    auxiliary_predictions: dict = field(default_factory=dict)
+    class_details: list[dict] = field(default_factory=list)
+    uncertainty: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         payload = asdict(self)

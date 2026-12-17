@@ -40,7 +40,7 @@ def attach_runtime(checkpoint_path=None):
     embeddings = BgeM3Embedding(model_name="artifacts/models/bge-m3")
     embeddings._load_model().max_seq_length = 512
     dense = QdrantDenseRetriever(index=index, embeddings=embeddings)
-    sparse = OpenSearchBm25Retriever(url="http://127.0.0.1:58001", index_name="knowledge-" + run_id)
+    sparse = OpenSearchBm25Retriever(url="http://127.0.0.1:19201", index_name="knowledge-" + run_id)
     repository = PostgresDocumentRepository(
         "postgresql+psycopg2://medicalcare_test:isolated-test-only@127.0.0.1:55434/medicalcare_test"
     )

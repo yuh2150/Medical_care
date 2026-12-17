@@ -84,7 +84,7 @@ def main() -> None:
         {
             *CHANGED,
             "scripts/finalize_ai_evidence.py",
-            "configs/skin_v2_acceptance.json",
+            "configs/skin_acceptance.json",
             "contracts/medical_core_ai_v1.json",
             "infrastructure/compose/ai.integration.yaml",
             "infrastructure/compose/knowledge-graph.integration.yaml",
@@ -95,7 +95,7 @@ def main() -> None:
             "pyproject.toml",
             "uv.lock",
             "docs/knowledge-graph-execution.md",
-            "src/medical_ai/ml/components/model_trainer.py",
+            "src/medical_ai/ml/skin/pipeline.py",
             "configs/knowledge_sources.json",
             "configs/ai_execution_scope.json",
             "configs/retrieval_benchmark_v2.json",
@@ -112,7 +112,7 @@ def main() -> None:
     for name, endpoint in {
         "minio": "http://127.0.0.1:58000/minio/health/live",
         "qdrant": "http://127.0.0.1:56333/readyz",
-        "opensearch": "http://127.0.0.1:58001/_cluster/health",
+        "opensearch": "http://127.0.0.1:19201/_cluster/health",
         "neo4j": "http://127.0.0.1:57474/",
     }.items():
         response = requests.get(endpoint, timeout=5)

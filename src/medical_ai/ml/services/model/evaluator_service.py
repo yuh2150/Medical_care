@@ -5,12 +5,11 @@ from pathlib import Path
 
 from medical_ai.core.errors import QualityGateError
 from medical_ai.core.result import StageResult
-from medical_ai.ml.components.model_evaluator import ModelEvaluator
 from medical_ai.platform.observability.stages import StageObserver
 
 
 class ModelEvaluatorService:
-    def __init__(self, evaluator: ModelEvaluator):
+    def __init__(self, evaluator):
         self.evaluator = evaluator
         self.observer = StageObserver(stage="model_evaluator")
 
@@ -24,7 +23,7 @@ class ModelEvaluatorService:
             metrics_path = artifact.metrics_path
             metrics_payload = json.loads(Path(metrics_path).read_text(encoding="utf-8"))
             model_metrics = metrics_payload.get("metrics", {}) if isinstance(metrics_payload, dict) else {}
-            self.observer.model_perf("ham10000-vit", "candidate", model_metrics)
+            self.observer.model_perf("skin22-efficientnet-b0", "candidate", model_metrics)
             self.observer.stage_success(started, metrics_path=metrics_path)
             return StageResult[dict](
                 stage="model_evaluator",

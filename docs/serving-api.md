@@ -108,7 +108,7 @@ Reload model cache, co the set MODEL_URI hoac MODEL_NAME + MODEL_ALIAS.
 curl -X POST http://localhost:8000/internal/models/reload \
   -H "X-Internal-API-Key: <key>" \
   -H "Content-Type: application/json" \
-  -d '{"model_name": "ham10000-vit", "model_alias": "champion"}'
+  -d '{"model_name": "scin-efficientnet-b0", "model_alias": "champion"}'
 ```
 
 ### POST /internal/models/promote
@@ -118,7 +118,7 @@ Gan alias va (optional) stage transition.
 curl -X POST http://localhost:8000/internal/models/promote \
   -H "X-Internal-API-Key: <key>" \
   -H "Content-Type: application/json" \
-  -d '{"model_name": "ham10000-vit", "model_version": "12", "alias": "champion", "stage": "Production"}'
+  -d '{"model_name": "scin-efficientnet-b0", "model_version": "12", "alias": "champion", "stage": "Production"}'
 ```
 
 ### POST /internal/models/switch

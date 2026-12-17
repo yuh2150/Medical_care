@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from pathlib import Path
 
 import yaml
@@ -15,7 +16,7 @@ def test_dvc_commands_and_source_dependencies_resolve_to_canonical_modules():
         command = stage["cmd"]
         prefix = "PYTHONPATH=src python -m "
         assert command.startswith(prefix), (name, command)
-        module = command.removeprefix(prefix)
+        module = shlex.split(command.removeprefix(prefix))[0]
         assert (ROOT / "src" / Path(*module.split("."))).with_suffix(".py").is_file(), name
         for dependency in stage.get("deps", []):
             if dependency.startswith("src/"):

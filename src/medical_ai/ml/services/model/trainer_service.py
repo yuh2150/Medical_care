@@ -1,12 +1,11 @@
 from __future__ import annotations
 
 from medical_ai.core.result import StageResult
-from medical_ai.ml.components.model_trainer import ModelTrainer
 from medical_ai.platform.observability.stages import StageObserver
 
 
 class ModelTrainerService:
-    def __init__(self, trainer: ModelTrainer):
+    def __init__(self, trainer):
         self.trainer = trainer
         self.observer = StageObserver(stage="model_trainer")
 

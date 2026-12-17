@@ -1,0 +1,33 @@
+dataset: PASSION
+seed: 42
+architecture: efficientnet_b0
+input_size: 224
+model:
+  binary_head: false  # single-task baseline; --multitask enables Impetiginized candidate
+data:
+  source: artifacts/passion/source
+  dataset: artifacts/passion/prepared
+  minimum_cases_per_class: 30  # engineering floor; actual independent-patient counts still require review
+training:
+  device: cuda
+  batch_size: 32
+  num_workers: 4
+  cpu_threads: 4
+  epochs: 40
+  patience: 8
+  learning_rate: 0.0001
+  weight_decay: 0.01
+  label_smoothing: 0.05
+  amp: true
+  pretrained: true
+  smoke_steps: 2
+  binary_loss_weight: 1.0
+  imbalance: patient_sampling_weighted_cross_entropy
+mlflow:
+  enabled: true
+  tracking_uri: sqlite:///artifacts/passion/mlflow.db  # MLFLOW_TRACKING_URI overrides this
+  experiment: skin-passion-research
+release:
+  automatic_promotion: false
+  independent_clinical_review_required: true
+  external_ood_review_required: true

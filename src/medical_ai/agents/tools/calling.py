@@ -12,7 +12,15 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from medical_ai.agents.domain.models import AgentRequest, ToolResult
 from medical_ai.agents.policies.clinical_policy_engine import ClinicalPolicyEngine
 
-NAMES = ("rag", "claim_verification", "document_analysis", "document_metadata", "evidence_validation", "knowledge_graph_lookup")
+NAMES = (
+    "rag",
+    "claim_verification",
+    "document_analysis",
+    "document_metadata",
+    "evidence_validation",
+    "knowledge_graph_lookup",
+    "ml_inference",
+)
 
 
 class ToolArguments(BaseModel):
@@ -20,12 +28,21 @@ class ToolArguments(BaseModel):
     message: str | None = Field(default=None, min_length=1, max_length=4000)
     document_id: str | None = Field(default=None, min_length=1, max_length=128)
     claim_text: str | None = Field(default=None, min_length=1, max_length=4000)
+    top_k: int | None = Field(default=None, ge=1, le=22)
 
 
 class ProviderToolCall(BaseModel):
     model_config = ConfigDict(extra="forbid")
     call_id: str = Field(min_length=1, max_length=128)
-    name: Literal["rag", "claim_verification", "document_analysis", "document_metadata", "evidence_validation", "knowledge_graph_lookup"]
+    name: Literal[
+        "rag",
+        "claim_verification",
+        "document_analysis",
+        "document_metadata",
+        "evidence_validation",
+        "knowledge_graph_lookup",
+        "ml_inference",
+    ]
     arguments: ToolArguments
 
 
@@ -48,6 +65,7 @@ class ValidatedToolCalling:
             }
             for name in sorted(self.registry.names)
             if name in NAMES
+            and (name != "ml_inference" or bool(request.image_uri or request.image_uris))
             and self.registry.authorize(tool_name=name, request=request).allowed
             and self.policy.authorize_tool(tool_name=name, request=request).allowed
         ]

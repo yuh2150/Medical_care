@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from io import BytesIO
 from pathlib import Path
 
@@ -13,41 +12,52 @@ from PIL import Image
 from medical_ai.ml.application.predict_image import PredictImage
 from medical_ai.ml.application.skin_analysis import TrustworthySkinAnalysis
 from medical_ai.ml.domain.models import ImageInput, ResolvedImage
-from medical_ai.ml.infrastructure.local_vit import LocalVitSkinPredictor
+from medical_ai.ml.infrastructure.local_skin import LocalSkinPredictor
 from medical_ai.ml.infrastructure.skin_artifacts import SkinArtifactStore
 
-CHECKPOINT = Path("artifacts/experiments/vit_ham10000/model_best.pt")
-METADATA = Path("artifacts/experiments/vit_ham10000/inference_metadata.json")
-LABELS = {"akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"}
+CHECKPOINT = Path("artifacts/scin/model/model.pt")
+METADATA = Path("artifacts/scin/model/metadata.json")
+LABELS = {"ECZEMA", "URTICARIA"}
 
 
 @pytest.fixture(scope="module", autouse=True)
 def inference_artifacts(tmp_path_factory):
-    """Exercise real ViT inference offline; audited assets remain an explicit qualification run.
-
-    Random initialization is a test fixture, never a trained or releasable model. No optimizer,
-    training loop, download, or production artifact write occurs. The full production architecture
-    and strict state-dict loader are retained, including real gradients for Grad-CAM.
-    """
+    """Real EfficientNet gradients on an untrained synthetic contract fixture, never clinical evidence."""
     global CHECKPOINT, METADATA
-    if os.environ.get("MEDICALCARE_TEST_AUDITED_ASSETS") == "true":
-        assert CHECKPOINT.is_file() and METADATA.is_file(), "Audited assets are required in qualification mode"
-        yield
-        return
-    from transformers import ViTConfig, ViTForImageClassification
+    from medical_ai.ml.infrastructure.efficientnet import EfficientNetSkin
+    from medical_ai.ml.infrastructure.image_preprocessing import NORMALIZATION, PREPROCESSING_VERSION
+    from medical_ai.ml.skin.data import file_sha256
 
-    directory = tmp_path_factory.mktemp("synthetic-vit-fixture")
+    directory = tmp_path_factory.mktemp("synthetic-scin-fixture")
     original = CHECKPOINT, METADATA
-    CHECKPOINT, METADATA = directory / "untrained-test-only.pt", directory / "metadata.json"
+    CHECKPOINT, METADATA = directory / "model.pt", directory / "metadata.json"
+    torch.set_num_threads(2)
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(20261211)
-        model = ViTForImageClassification(ViTConfig(image_size=224, patch_size=16, num_labels=7))
-        torch.save(model.state_dict(), CHECKPOINT)
-        del model
-    METADATA.write_text(json.dumps({
-        "class_labels": sorted(LABELS), "image_size": [224, 224],
-        "normalization": {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
-    }), encoding="utf-8")
+        model = EfficientNetSkin(2)
+        with torch.no_grad():
+            model.head[-1].weight.abs_()
+        torch.save(
+            {
+                "state_dict": model.state_dict(),
+                "class_labels": sorted(LABELS),
+                "preprocessing_version": PREPROCESSING_VERSION,
+            },
+            CHECKPOINT,
+        )
+    METADATA.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "architecture": "efficientnet_b0",
+                "class_labels": sorted(LABELS),
+                "image_size": [224, 224],
+                "normalization": NORMALIZATION,
+                "checkpoint_sha256": file_sha256(CHECKPOINT),
+                "release_status": "RESEARCH_ONLY",
+            }
+        )
+    )
     yield
     CHECKPOINT, METADATA = original
 
@@ -80,23 +90,26 @@ def image_bytes(color: tuple[int, int, int]) -> bytes:
     # Spatial texture gives the untrained fixture both positive and negative patch evidence.
     # A uniform field can legitimately have no positive Grad-CAM attribution after ReLU.
     row, column = np.indices((224, 224))
-    pixels = np.stack([(row * (channel + 1) + column * (channel + 3) + value) % 256
-                       for channel, value in enumerate(color)], axis=-1).astype(np.uint8)
+    pixels = np.stack(
+        [(row * (channel + 1) + column * (channel + 3) + value) % 256 for channel, value in enumerate(color)], axis=-1
+    ).astype(np.uint8)
     Image.fromarray(pixels).save(buffer, format="PNG")
     return buffer.getvalue()
 
 
 @pytest.fixture(scope="module")
-def predictor() -> LocalVitSkinPredictor:
+def predictor() -> LocalSkinPredictor:
     assert CHECKPOINT.is_file(), "The audited AI-06 checkpoint must be present"
     assert METADATA.is_file(), "The audited AI-06 inference metadata must be present"
-    return LocalVitSkinPredictor(
-        checkpoint_path=str(CHECKPOINT), metadata_path=str(METADATA),
+    return LocalSkinPredictor(
+        checkpoint_path=str(CHECKPOINT),
+        metadata_path=str(METADATA),
     )
 
 
 def test_checkpoint_inference_is_provenanced_and_abstains_without_trust_artifacts(
-    predictor: LocalVitSkinPredictor, tmp_path: Path,
+    predictor: LocalSkinPredictor,
+    tmp_path: Path,
 ):
     path = tmp_path / "synthetic.png"
     path.write_bytes(image_bytes((120, 80, 60)))
@@ -107,18 +120,22 @@ def test_checkpoint_inference_is_provenanced_and_abstains_without_trust_artifact
     assert sum(result.probabilities.values()) == pytest.approx(1.0, abs=1e-5)
     assert result.model_artifact_hash and len(result.model_artifact_hash) == 64
     assert result.model.version == result.model_artifact_hash[:16]
-    assert result.preprocessing_version == "imagenet-224-v1"
+    assert result.preprocessing_version == "scin-rgb224-v1"
     assert result.status == "ABSTAINED" and result.abstained
     assert result.calibrated_confidence is None
     assert result.calibration_status == "CALIBRATION_UNAVAILABLE"
-    assert result.abstention_reason == "CALIBRATION_UNAVAILABLE"
+    assert result.abstention_reason == "MODEL_NOT_QUALIFIED"
     assert result.abstention_reasons == (
-        "CALIBRATION_UNAVAILABLE", "OOD_NOT_VALIDATED", "REVIEW_REQUIRED",
+        "MODEL_NOT_QUALIFIED",
+        "CALIBRATION_UNAVAILABLE",
+        "OOD_NOT_VALIDATED",
+        "REVIEW_REQUIRED",
     )
 
 
 def test_real_gradcam_is_png_deterministic_and_input_sensitive(
-    predictor: LocalVitSkinPredictor, tmp_path: Path,
+    predictor: LocalSkinPredictor,
+    tmp_path: Path,
 ):
     first_path = tmp_path / "first.png"
     second_path = tmp_path / "second.png"
@@ -143,38 +160,42 @@ def test_class_mapping_and_preprocessing_contract_fail_closed(tmp_path: Path):
     metadata["image_size"] = [256, 256]
     invalid = tmp_path / "metadata.json"
     invalid.write_text(json.dumps(metadata), encoding="utf-8")
-    runtime = LocalVitSkinPredictor(
-        checkpoint_path=str(CHECKPOINT), metadata_path=str(invalid),
+    runtime = LocalSkinPredictor(
+        checkpoint_path=str(CHECKPOINT),
+        metadata_path=str(invalid),
     )
-    with pytest.raises(RuntimeError, match="inference contract"):
+    with pytest.raises(RuntimeError, match="contract mismatch"):
         runtime.load()
 
 
 def test_checkpoint_output_dimension_mismatch_fails_closed(tmp_path: Path):
     invalid_checkpoint = tmp_path / "invalid.pt"
-    torch.save({"classifier.weight": torch.zeros(6, 768)}, invalid_checkpoint)
-    runtime = LocalVitSkinPredictor(
-        checkpoint_path=str(invalid_checkpoint), metadata_path=str(METADATA),
+    torch.save({"state_dict": {}}, invalid_checkpoint)
+    runtime = LocalSkinPredictor(
+        checkpoint_path=str(invalid_checkpoint),
+        metadata_path=str(METADATA),
     )
-    with pytest.raises(RuntimeError, match="output dimensions"):
+    with pytest.raises(RuntimeError, match="contract mismatch"):
         runtime.load()
 
 
 def test_unverified_model_override_and_missing_artifact_are_rejected(tmp_path: Path):
-    runtime = LocalVitSkinPredictor(
-        checkpoint_path=str(CHECKPOINT), metadata_path=str(METADATA),
+    runtime = LocalSkinPredictor(
+        checkpoint_path=str(CHECKPOINT),
+        metadata_path=str(METADATA),
     )
-    with pytest.raises(ValueError, match="unverified model override"):
+    with pytest.raises(ValueError, match="Unverified skin overrides"):
         runtime.set_override(model_uri=str(tmp_path / "other.pt"), model_name=None, model_alias=None)
-    missing = LocalVitSkinPredictor(
-        checkpoint_path=str(tmp_path / "missing.pt"), metadata_path=str(METADATA),
+    missing = LocalSkinPredictor(
+        checkpoint_path=str(tmp_path / "missing.pt"),
+        metadata_path=str(METADATA),
     )
     with pytest.raises(RuntimeError, match="unavailable"):
         missing.load()
 
 
 def test_gradcam_artifact_is_tenant_bound_and_contains_no_checkpoint(
-    predictor: LocalVitSkinPredictor,
+    predictor: LocalSkinPredictor,
 ):
     store = MemoryObjectStore()
     audit: list[dict] = []
@@ -187,7 +208,9 @@ def test_gradcam_artifact_is_tenant_bound_and_contains_no_checkpoint(
     result = service.analyze(
         tenant_id="tenant-a",
         image=ImageInput.from_bytes(
-            image_bytes((120, 80, 60)), filename="synthetic.png", content_type="image/png",
+            image_bytes((120, 80, 60)),
+            filename="synthetic.png",
+            content_type="image/png",
         ),
         request_id="opaque-inference-id",
     )
@@ -195,12 +218,17 @@ def test_gradcam_artifact_is_tenant_bound_and_contains_no_checkpoint(
     assert result.status == "ABSTAINED" and result.requires_review
     assert result.gradcam_artifact_id
     artifact = service.get_gradcam(
-        tenant_id="tenant-a", artifact_id=result.gradcam_artifact_id,
+        tenant_id="tenant-a",
+        artifact_id=result.gradcam_artifact_id,
     )
     assert artifact and artifact.startswith(b"\x89PNG")
-    assert service.get_gradcam(
-        tenant_id="tenant-b", artifact_id=result.gradcam_artifact_id,
-    ) is None
+    assert (
+        service.get_gradcam(
+            tenant_id="tenant-b",
+            artifact_id=result.gradcam_artifact_id,
+        )
+        is None
+    )
     assert b"classifier.weight" not in artifact
     assert any("not a diagnosis" in warning for warning in result.warnings)
     assert "model_uri" not in result.to_dict()["prediction"]["model"]

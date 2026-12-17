@@ -25,8 +25,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--research-only", action="store_true")
     parser.add_argument("--source-id", action="append")
+    parser.add_argument("--catalog", type=Path, default=Path("configs/knowledge_sources.json"))
+    parser.add_argument("--output", type=Path, default=Path("artifacts/knowledge/v2"))
     args = parser.parse_args()
-    root = Path("artifacts/knowledge/v2")
+    root = args.output
     root.mkdir(parents=True, exist_ok=True)
     criteria = [
         "Actual publisher content with retained rights evidence",
@@ -36,7 +38,7 @@ def main() -> None:
         "Per-source blockers retained",
     ]
     record_task("kb_multisource_collection", "IN_PROGRESS", acceptance=criteria)
-    sources = json.loads(Path("configs/knowledge_sources.json").read_text(encoding="utf-8"))["sources"]
+    sources = json.loads(args.catalog.read_text(encoding="utf-8"))["sources"]
     prior_manifest = root / "manifest.json"
     previous_manifest = (
         json.loads(prior_manifest.read_text(encoding="utf-8"))

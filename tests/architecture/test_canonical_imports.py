@@ -21,8 +21,7 @@ def test_canonical_source_does_not_depend_on_legacy_packages():
                 modules = [alias.name for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
                 modules = [node.module]
-            violations.extend((str(path.relative_to(ROOT)), name) for name in modules
-                              if name.split(".")[0] in legacy)
+            violations.extend((str(path.relative_to(ROOT)), name) for name in modules if name.split(".")[0] in legacy)
     assert violations == []
 
 
@@ -37,9 +36,9 @@ def test_legacy_aliases_preserve_module_and_exception_identity():
 
 
 def test_historical_artifact_pickle_class_still_resolves():
-    from medical_ai.ml.domain.artifacts import DataIngestionArtifact
+    from medical_ai.ml.domain.artifacts import ModelRegistryArtifact
 
-    assert pickle.loads(b"csrc.entity.artifact_entity\nDataIngestionArtifact\n.") is DataIngestionArtifact
+    assert pickle.loads(b"csrc.entity.artifact_entity\nModelRegistryArtifact\n.") is ModelRegistryArtifact
 
 
 def test_cli_help_does_not_load_training_or_start_services():
@@ -51,7 +50,10 @@ def test_cli_help_does_not_load_training_or_start_services():
     )
     result = subprocess.run(
         [sys.executable, "-c", code],
-        cwd=ROOT, capture_output=True, text=True, check=False,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
         env={**os.environ, "PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
     )
     assert result.returncode == 0, result.stderr
@@ -61,8 +63,9 @@ def test_cli_help_does_not_load_training_or_start_services():
 def test_offline_rag_runtime_does_not_import_test_modules():
     path = ROOT / "src/medical_ai/rag/evaluation/local_runtime.py"
     tree = ast.parse(path.read_text(encoding="utf-8"))
-    assert not any(isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("tests")
-                   for node in ast.walk(tree))
+    assert not any(
+        isinstance(node, ast.ImportFrom) and node.module and node.module.startswith("tests") for node in ast.walk(tree)
+    )
 
 
 def test_historical_training_commands_delegate_without_running_training():

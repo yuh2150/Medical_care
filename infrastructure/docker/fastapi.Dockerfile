@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS dependencies
 WORKDIR /build
 RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
@@ -24,7 +25,7 @@ COPY infrastructure/docker/requirements-cpu.txt /app/requirements-cpu.txt
 COPY --from=dependencies /opt/venv /opt/venv
 RUN python -m pip check \
     && useradd --uid 10001 --create-home api \
-    && mkdir -p /app/.cache /app/artifacts && chown api:api /app/.cache /app/artifacts
+    && mkdir -p /app/.cache /app/artifacts /app/logs && chown api:api /app/.cache /app/artifacts /app/logs
 
 COPY src /app/src
 COPY configs /app/configs
@@ -52,6 +53,8 @@ ENV PYTHONPATH=/app:/app/src \
     LOG_LEVEL=INFO
 USER api
 EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \
+    CMD python -c "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.getenv('SERVICE_PORT','8000')+'/health/ready', timeout=3)"
 CMD ["python", "-m", "medical_ai", "api", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM runtime AS ci

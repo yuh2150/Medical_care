@@ -60,13 +60,13 @@ class ApplicationSettings:
     model_name: str
     model_alias: str | None
     model_preload_on_startup: bool
-    skin_model_checkpoint: str = "artifacts/experiments/vit_ham10000/model_best.pt"
-    skin_model_metadata: str = "artifacts/experiments/vit_ham10000/inference_metadata.json"
-    skin_calibration_artifact: str = "artifacts/reports/ai07/calibration-v1.json"
-    skin_ood_threshold_artifact: str = "artifacts/reports/ai07/ood-threshold-v1.json"
+    skin_model_checkpoint: str = "artifacts/skin22/model/model.pt"
+    skin_model_metadata: str = "artifacts/skin22/model/metadata.json"
+    skin_calibration_artifact: str = "artifacts/skin22/model/calibration.json"
+    skin_ood_threshold_artifact: str = "artifacts/skin22/model/ood.json"
     skin_artifact_retention_days: int = 30
-    skin_model_runtime: str = "torch"
-    skin_model_onnx: str | None = None
+    skin_model_runtime: str = "onnx"
+    skin_model_onnx: str | None = "artifacts/skin22/model/model.onnx"
     skin_model_provider: str = "auto"
     s3_server_side_encryption: str | None = None
     s3_kms_key_id: str | None = None
@@ -97,14 +97,27 @@ class ApplicationSettings:
 
     @classmethod
     def from_env(cls) -> ApplicationSettings:
+        environment = (env_first("ENVIRONMENT", default="local") or "local").strip().lower()
         database_url = env_first("FASTAPI_DATABASE_URL", "APP_DATABASE_URL", "DATABASE_URL", "POSTGRES_URL")
         if not database_url:
-            host = env_first("POSTGRES_HOST", default="localhost") or "localhost"
-            port = env_first("POSTGRES_PORT", default="5432") or "5432"
-            user = env_first("POSTGRES_USER", default="postgres") or "postgres"
-            password = env_first("POSTGRES_PASSWORD", default="postgres") or "postgres"
-            database = env_first("POSTGRES_DB", default="medicalcare") or "medicalcare"
-            database_url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
+            if environment in {"prod", "production", "staging"}:
+                postgres_password = env_first("POSTGRES_PASSWORD")
+                if not postgres_password or postgres_password.lower() in {"postgres", "changeme", "change_me"}:
+                    raise RuntimeError(
+                        "DATABASE_URL or a non-default POSTGRES_PASSWORD is required in staging/production"
+                    )
+                host = env_first("POSTGRES_HOST", default="localhost") or "localhost"
+                port = env_first("POSTGRES_PORT", default="5432") or "5432"
+                user = env_first("POSTGRES_USER", default="postgres") or "postgres"
+                database = env_first("POSTGRES_DB", default="medicalcare") or "medicalcare"
+                database_url = f"postgresql+psycopg2://{user}:{postgres_password}@{host}:{port}/{database}"
+            else:
+                host = env_first("POSTGRES_HOST", default="localhost") or "localhost"
+                port = env_first("POSTGRES_PORT", default="5432") or "5432"
+                user = env_first("POSTGRES_USER", default="postgres") or "postgres"
+                password = env_first("POSTGRES_PASSWORD", default="postgres") or "postgres"
+                database = env_first("POSTGRES_DB", default="medicalcare") or "medicalcare"
+                database_url = f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{database}"
 
         settings = cls(
             rag_embedding_provider=env_first("RAG_EMBEDDING_PROVIDER", default="local") or "local",
@@ -123,7 +136,10 @@ class ApplicationSettings:
             kg_username=env_first("KG_USERNAME", default="neo4j") or "neo4j",
             kg_password=env_first("KG_PASSWORD", default="") or "",
             kg_snapshot_manifest=env_first("KG_SNAPSHOT_MANIFEST"),
-            kg_ontology_registry=env_first("KG_ONTOLOGY_REGISTRY", default="configs/knowledge_graph/ontology_registry.json") or "configs/knowledge_graph/ontology_registry.json",
+            kg_ontology_registry=env_first(
+                "KG_ONTOLOGY_REGISTRY", default="configs/knowledge_graph/ontology_registry.json"
+            )
+            or "configs/knowledge_graph/ontology_registry.json",
             rag_reranker_original_query=bool_env_first("RAG_RERANKER_ORIGINAL_QUERY", default=False),
             rag_reranker_include_title=bool_env_first("RAG_RERANKER_INCLUDE_TITLE", default=False),
             rag_reranker_weight=float(env_first("RAG_RERANKER_WEIGHT", default="1.0") or "1.0"),
@@ -180,28 +196,24 @@ class ApplicationSettings:
             ai08_synthetic_demo_enabled=bool_env_first("AI08_SYNTHETIC_DEMO_ENABLED", default=False),
             mlflow_tracking_uri=env_first("MLFLOW_TRACKING_URI"),
             model_uri=env_first("MODEL_URI"),
-            model_name=env_first("MODEL_NAME", default="ham10000-vit") or "ham10000-vit",
+            model_name=env_first("MODEL_NAME", default="skin22-efficientnet-b0") or "skin22-efficientnet-b0",
             model_alias=env_first("MODEL_ALIAS", default="champion") or "champion",
             model_preload_on_startup=bool_env_first("MODEL_PRELOAD_ON_STARTUP", default=False),
-            skin_model_checkpoint=env_first(
-                "SKIN_MODEL_CHECKPOINT", default="artifacts/experiments/vit_ham10000/model_best.pt"
-            )
-            or "artifacts/experiments/vit_ham10000/model_best.pt",
-            skin_model_metadata=env_first(
-                "SKIN_MODEL_METADATA", default="artifacts/experiments/vit_ham10000/inference_metadata.json"
-            )
-            or "artifacts/experiments/vit_ham10000/inference_metadata.json",
+            skin_model_checkpoint=env_first("SKIN_MODEL_CHECKPOINT", default="artifacts/skin22/model/model.pt")
+            or "artifacts/skin22/model/model.pt",
+            skin_model_metadata=env_first("SKIN_MODEL_METADATA", default="artifacts/skin22/model/metadata.json")
+            or "artifacts/skin22/model/metadata.json",
             skin_calibration_artifact=env_first(
-                "SKIN_CALIBRATION_ARTIFACT", default="artifacts/reports/ai07/calibration-v1.json"
+                "SKIN_CALIBRATION_ARTIFACT", default="artifacts/skin22/model/calibration.json"
             )
-            or "artifacts/reports/ai07/calibration-v1.json",
+            or "artifacts/skin22/model/calibration.json",
             skin_ood_threshold_artifact=env_first(
-                "SKIN_OOD_THRESHOLD_ARTIFACT", default="artifacts/reports/ai07/ood-threshold-v1.json"
+                "SKIN_OOD_THRESHOLD_ARTIFACT", default="artifacts/skin22/model/ood.json"
             )
-            or "artifacts/reports/ai07/ood-threshold-v1.json",
+            or "artifacts/skin22/model/ood.json",
             skin_artifact_retention_days=int(env_first("SKIN_ARTIFACT_RETENTION_DAYS", default="30") or "30"),
-            skin_model_runtime=env_first("SKIN_MODEL_RUNTIME", default="torch") or "torch",
-            skin_model_onnx=env_first("SKIN_MODEL_ONNX"),
+            skin_model_runtime=env_first("SKIN_MODEL_RUNTIME", default="onnx") or "onnx",
+            skin_model_onnx=env_first("SKIN_MODEL_ONNX", default="artifacts/skin22/model/model.onnx"),
             skin_model_provider=env_first("SKIN_MODEL_PROVIDER", default="auto") or "auto",
             s3_server_side_encryption=env_first("S3_SERVER_SIDE_ENCRYPTION"),
             s3_kms_key_id=env_first("S3_KMS_KEY_ID"),

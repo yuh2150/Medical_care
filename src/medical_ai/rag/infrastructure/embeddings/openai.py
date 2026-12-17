@@ -66,5 +66,10 @@ class OpenAiCompatibleEmbedding(EmbeddingPort):
                 vectors.append([value / norm for value in vector])
         return vectors
 
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
+            self._client = None
+
     def embed_query(self, text: str) -> list[float]:
         return self.embed_documents([text])[0]

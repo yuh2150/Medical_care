@@ -477,29 +477,25 @@ def main():
                         link(name, field.lineno),
                     ]
                 )
-    ham = {
-        "lesion_id": ("str", "Nhóm tổn thương cho split", "HAM_..."),
-        "image_id": ("str", "Một ảnh, khác lesion group", "ISIC_..."),
-        "dx": ("str", "Diagnosis class trong7labels", "nv"),
-        "dx_type": ("str", "Phương thức xác định nhãn nguồn", "xem rawmetadata"),
-        "age": ("float/null", "Tuổi có thể missing", "không giả imputation"),
-        "sex": ("str", "Metadata giới tính theo nguồn", "xem rawmetadata"),
-        "localization": ("str", "Vị trí cơ thể theo nguồn", "xem rawmetadata"),
-        "image_path": ("str", "Đường dẫn local trongmanifest", "pathphụthuộcmáy"),
-        "image_sha256": ("str", "Hash bytes ảnh chống duplicateleakage", "64hex"),
+    scin = {
+        "case_id": ("str", "Source case group shared by views", "case identifier"),
+        "label": ("str", "Canonical research taxonomy", "ECZEMA"),
+        "group_id": ("str", "Union of case and duplicate clusters", "group identifier"),
+        "split": ("str", "Frozen before augmentation", "train/val/calibration/test"),
+        "image_sha256": ("str", "Hash of validated image bytes", "64 hex"),
     }
     dictionary += [
         [
-            "HAM10000",
+            "SCIN",
             key,
             kind,
             meaning,
             example,
-            "Theo source + split audit",
-            "Manifest audit/class mapping",
-            link("scripts/prepare_skin_dataset.py"),
+            "Source + manifest audit",
+            "Case/hash/near-duplicate isolation",
+            link("scripts/skin.py"),
         ]
-        for key, (kind, meaning, example) in ham.items()
+        for key, (kind, meaning, example) in scin.items()
     ]
     (BOOK / "DATA_DICTIONARY.md").write_text(
         "# Data dictionary\n\nField declarations từ source thật; example/default không phải runtime result. Các field mơ hồ phải đọc class scope, không tự gán semantics y khoa.\n\n"

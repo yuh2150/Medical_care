@@ -105,6 +105,8 @@ def parse_source(source: KnowledgeSource, raw: bytes, *, ocr: OcrPort | None = N
     extra = {}
     if source.parser == "pmc_xml":
         tree = ET.fromstring(raw)
+        if tree.attrib.get("article-type") in {"retraction", "retracted-article", "expression-of-concern"}:
+            raise ValueError("Retraction or expression of concern requires manual source review")
         license_node = tree.find(".//license")
         license_text = " ".join(license_node.itertext()) if license_node is not None else ""
         license_links = " ".join(license_node.attrib.values()) if license_node is not None else ""
@@ -113,17 +115,37 @@ def parse_source(source: KnowledgeSource, raw: bytes, *, ocr: OcrPort | None = N
         explicit_by = (
             "Creative Commons Attribution License" in license_text
             and "unrestricted use" in license_text
-            and "properly cited" in license_text
-            and "NonCommercial" not in license_text
-            and "NoDeriv" not in license_text
+            and (
+                "properly cited" in license_text
+                or (
+                    re.search(r"\bCC-BY\s+4\.0\b", license_text)
+                    and "original author and source are credited" in license_text
+                )
+            )
         )
-        if "creativecommons.org/licenses/by/" not in license_links and not explicit_by:
+        restricted = re.search(
+            r"non.?commercial|no.?deriv|cc.?by.?nc|cc.?by.?nd", license_text + " " + license_links, re.IGNORECASE
+        )
+        if restricted or ("creativecommons.org/licenses/by/" not in license_links and not explicit_by):
             raise PermissionError("PMC article is not explicitly CC-BY licensed")
         sections = tree.find(".//body")
         if sections is None:
             raise ValueError("PMC full-text body missing")
         text = "\n\n".join(" ".join(node.itertext()) for node in sections.iter("p"))
-        extra = {"document_license_text": license_text, "document_license_links": license_links}
+        article_ids = {
+            node.attrib.get("pub-id-type"): "".join(node.itertext()).strip() for node in tree.findall(".//article-id")
+        }
+        title = tree.find(".//article-title")
+        extra = {
+            "document_license_text": license_text,
+            "document_license_links": license_links,
+            "doi": article_ids.get("doi"),
+            "pmcid": article_ids.get("pmcid") or article_ids.get("pmc"),
+            "pmid": article_ids.get("pmid"),
+            "article_type": tree.attrib.get("article-type"),
+            "title": " ".join(title.itertext()).strip() if title is not None else None,
+            "clinical_review_status": "PENDING_REVIEW",
+        }
     elif source.parser == "pdf":
         from pypdf import PdfReader
 

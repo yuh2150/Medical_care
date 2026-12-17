@@ -13,7 +13,7 @@ if (!(Test-Path '.cache/airflow-staging/runtime.env')) {
     if ($LASTEXITCODE -ne 0) { throw 'Airflow preparation failed' }
 }
 docker volume create medicalcare-airflow-staging_airflow-staging-logs | Out-Null
-docker compose --env-file .cache/rag-staging/runtime.env -f integration/rag_staging/compose.yaml up -d
+docker compose --env-file .cache/rag-staging/runtime.env -f integration/rag_staging/compose.yaml up -d --wait --wait-timeout 120 postgres minio qdrant opensearch
 if ($LASTEXITCODE -ne 0) { throw 'RAG staging stores/monitor startup failed' }
 for ($attempt = 0; $attempt -lt 20; $attempt++) {
     & $python -m integration.rag_staging.initialize 2> $null
@@ -21,23 +21,15 @@ for ($attempt = 0; $attempt -lt 20; $attempt++) {
     if ($attempt -eq 19) { throw 'Staging store initialization failed' }
     Start-Sleep -Seconds 1
 }
-$ragReady = $false
-try {
-    $state = Invoke-RestMethod -Uri 'http://127.0.0.1:18800/health/ready' -TimeoutSec 3
-    if ($state.mode -ne 'ingestion_only') { throw 'Unexpected service on API port' }
-    $ragReady = $true
-} catch {
-    if (Get-NetTCPConnection -LocalPort 18800 -State Listen -ErrorAction SilentlyContinue) {
-        throw 'API port is occupied; inspect the existing service before starting another API.'
-    }
-}
-if (!$ragReady) {
-    $ragProcess = Start-Process -FilePath $python -ArgumentList '-m','integration.rag_staging.serve' `
-        -WorkingDirectory $ragWorkspace -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $ragWorkspace '.cache/rag-staging/logs/api.log') `
-        -RedirectStandardError (Join-Path $ragWorkspace '.cache/rag-staging/logs/api-error.log') -PassThru
-    $ragProcess.Id | Set-Content '.cache/rag-staging/api.pid'
-}
+# The ingestion API now uses the same locked image as the full API; no host Python
+# daemon competes for port 18800. Initialize stores before starting API/monitoring.
+docker compose --env-file .cache/rag-staging/runtime.env -f integration/rag_staging/compose.yaml up -d --build --wait --wait-timeout 180
+if ($LASTEXITCODE -ne 0) { throw 'Containerized RAG/API monitoring startup failed' }
+docker compose --env-file .cache/rag-staging/runtime.env -f integration/rag_staging/compose.yaml exec -T gateway nginx -t
+if ($LASTEXITCODE -ne 0) { throw 'RAG proxy configuration invalid' }
+docker compose --env-file .cache/rag-staging/runtime.env -f integration/rag_staging/compose.yaml exec -T gateway nginx -s reload
+if ($LASTEXITCODE -ne 0) { throw 'RAG proxy reload failed' }
+
 docker compose --env-file .cache/airflow-staging/runtime.env -f airflow/docker-compose.yaml `
     -f integration/rag_staging/airflow.override.yaml --profile airflow up -d --wait postgres airflow-webserver airflow-scheduler
 if ($LASTEXITCODE -ne 0) { throw 'Airflow monitoring startup failed' }

@@ -29,8 +29,8 @@ def main():
         "base_python": [sys.executable, "--version"],
         "uvicorn": [sys.executable, "-m", "uvicorn", "--version"],
         "graph_builder_help": [sys.executable, "-m", "scripts.build_medical_graph", "--help"],
-        "dataset_split_help": [sys.executable, "-m", "scripts.prepare_skin_dataset", "--help"],
-        "skin_evaluation_help_only": [sys.executable, "-m", "scripts.evaluate_skin_v2", "--help"],
+        "dataset_split_help": [sys.executable, "-m", "scripts.skin", "--help"],
+        "skin_evaluation_help_only": [sys.executable, "-m", "scripts.skin", "--help"],
         "celery_help_not_live_broker": [
             sys.executable,
             "-m",
@@ -120,7 +120,7 @@ def main():
     for name, url in {
         "minio": "http://127.0.0.1:58000/minio/health/live",
         "qdrant": "http://127.0.0.1:56333/readyz",
-        "opensearch": "http://127.0.0.1:58001/_cluster/health",
+        "opensearch": "http://127.0.0.1:19201/_cluster/health",
         "neo4j": "http://127.0.0.1:57474/",
     }.items():
         try:

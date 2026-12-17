@@ -54,7 +54,7 @@ python scripts/rag_backup_restore.py restore --in <backup-directory> --allow-res
 
 A cross-store restore is not a distributed transaction. On failure, keep writers stopped, discard only the designated disposable recovery stores and restore all stores again. Verify document identities and counts before switching readers. This is not a complete system DR plan: Mongo business data, Care encryption keys/state, Neo4j, OpenSearch, MLflow and their recovery procedures need separate coverage. Historical S3 versions, bucket policy/encryption configuration, and Qdrant aliases/cluster topology are not recreated by this logical backup.
 
-The reproducible synthetic drill uses separate tmpfs stores and loopback ports 19090/16333/16334:
+The reproducible synthetic drill uses separate tmpfs stores and loopback ports 19092/16333/16334:
 
 ```powershell
 docker compose --env-file .cache/care-staging/runtime.env -f ai-agent/staging/recovery-compose.yml up -d --wait

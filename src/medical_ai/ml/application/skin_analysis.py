@@ -15,9 +15,16 @@ from medical_ai.ml.infrastructure.skin_artifacts import SkinArtifactStore
 class TrustworthySkinAnalysis:
     """Real inference and gradient explanation with mandatory abstention when trust artifacts are absent."""
 
-    def __init__(self, *, resolver: PredictImage, predictor: LocalSkinPredictor,
-                 artifacts: SkinArtifactStore, metrics=None, service_name: str = "medical-ai",
-                 audit_sink=None) -> None:
+    def __init__(
+        self,
+        *,
+        resolver: PredictImage,
+        predictor: LocalSkinPredictor,
+        artifacts: SkinArtifactStore,
+        metrics=None,
+        service_name: str = "medical-ai",
+        audit_sink=None,
+    ) -> None:
         self._resolver = resolver
         self._predictor = predictor
         self._artifacts = artifacts
@@ -25,8 +32,9 @@ class TrustworthySkinAnalysis:
         self._service_name = service_name
         self._audit_sink = audit_sink
 
-    def analyze(self, *, tenant_id: str, image: ImageInput,
-                request_id: str | None = None) -> SkinAnalysisResult:
+    def analyze(
+        self, *, tenant_id: str, image: ImageInput, request_id: str | None = None, xai_method: str = "gradcam"
+    ) -> SkinAnalysisResult:
         inference_id = request_id or uuid4().hex
         try:
             with self._resolver.resolve(image) as resolved:
@@ -34,8 +42,11 @@ class TrustworthySkinAnalysis:
                     insufficient = min(candidate.size) < 96 or ImageStat.Stat(candidate.convert("L")).stddev[0] < 2
                 if insufficient:
                     result = SkinAnalysisResult(
-                        inference_id=inference_id, status="INVALID_IMAGE", prediction=None,
-                        gradcam_artifact_id=None, explanation_status="EXPLANATION_UNAVAILABLE",
+                        inference_id=inference_id,
+                        status="INVALID_IMAGE",
+                        prediction=None,
+                        gradcam_artifact_id=None,
+                        explanation_status="EXPLANATION_UNAVAILABLE",
                         requires_review=True,
                         warnings=("Image resolution or visual information is insufficient; provide a clearer image.",),
                     )
@@ -44,9 +55,16 @@ class TrustworthySkinAnalysis:
                 image_hash = self._hash_file(resolved.local_path)
                 prediction = self._predictor.predict_image(resolved, request_id=inference_id)
                 try:
-                    heatmap = self._predictor.explain_image(resolved)
+                    if xai_method == "none":
+                        raise RuntimeError("XAI disabled by caller")
+                    heatmap = (
+                        self._predictor.explain_image(resolved)
+                        if xai_method == "gradcam"
+                        else self._predictor.explain_image(resolved, method=xai_method)
+                    )
                     artifact_id = self._artifacts.put_gradcam(
-                        tenant_id=tenant_id, inference_id=inference_id,
+                        tenant_id=tenant_id,
+                        inference_id=inference_id,
                         image_hash=image_hash,
                         model_hash=prediction.model_artifact_hash or "unavailable",
                         png=heatmap,
@@ -57,9 +75,13 @@ class TrustworthySkinAnalysis:
                     explanation_status = "EXPLANATION_UNAVAILABLE"
         except (RuntimeError, OSError):
             result = SkinAnalysisResult(
-                inference_id=inference_id, status="MODEL_UNAVAILABLE", prediction=None,
-                gradcam_artifact_id=None, explanation_status="EXPLANATION_UNAVAILABLE",
-                requires_review=True, warnings=("Model runtime is unavailable.",),
+                inference_id=inference_id,
+                status="MODEL_UNAVAILABLE",
+                prediction=None,
+                gradcam_artifact_id=None,
+                explanation_status="EXPLANATION_UNAVAILABLE",
+                requires_review=True,
+                warnings=("Model runtime is unavailable.",),
             )
             self._record(result, tenant_id=tenant_id)
             return result
@@ -84,7 +106,9 @@ class TrustworthySkinAnalysis:
 
     def artifact_revision_valid(self, *, tenant_id: str, artifact_id: str, revision: int) -> bool:
         return self._artifacts.revision_valid(
-            tenant_id=tenant_id, artifact_id=artifact_id, revision=revision,
+            tenant_id=tenant_id,
+            artifact_id=artifact_id,
+            revision=revision,
         )
 
     def delete_artifact(self, *, tenant_id: str, artifact_id: str) -> bool:
@@ -98,16 +122,16 @@ class TrustworthySkinAnalysis:
                 service=self._service_name,
             )
         if self._audit_sink is not None:
-            self._audit_sink({
-                "inference_hash": sha256(result.inference_id.encode()).hexdigest(),
-                "tenant_hash": sha256(tenant_id.encode()).hexdigest(),
-                "status": result.status,
-                "explanation_status": result.explanation_status,
-                "model_artifact_hash": (
-                    result.prediction.model_artifact_hash if result.prediction else None
-                ),
-                "artifact_id": result.gradcam_artifact_id,
-            })
+            self._audit_sink(
+                {
+                    "inference_hash": sha256(result.inference_id.encode()).hexdigest(),
+                    "tenant_hash": sha256(tenant_id.encode()).hexdigest(),
+                    "status": result.status,
+                    "explanation_status": result.explanation_status,
+                    "model_artifact_hash": (result.prediction.model_artifact_hash if result.prediction else None),
+                    "artifact_id": result.gradcam_artifact_id,
+                }
+            )
 
     @staticmethod
     def _hash_file(path: str) -> str:

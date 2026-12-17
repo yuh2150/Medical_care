@@ -19,7 +19,7 @@ class MlflowPyfuncPredictor(ModelPredictorPort):
         *,
         resolver: ModelResolverPort,
         model_uri: str | None = None,
-        model_name: str = "ham10000-vit",
+        model_name: str = "skin22-efficientnet-b0",
         model_alias: str | None = "champion",
     ) -> None:
         self._resolver = resolver
@@ -109,12 +109,19 @@ class MlflowPyfuncPredictor(ModelPredictorPort):
             for key, value in row.items()
             if key.startswith("prob_") and value is not None
         }
-        predicted_class = str(row.get("pred_label") or row.get("label") or max(probabilities, key=probabilities.get, default="unknown"))
+        predicted_class = str(
+            row.get("pred_label") or row.get("label") or max(probabilities, key=probabilities.get, default="unknown")
+        )
         confidence = float(row.get("pred_confidence") or probabilities.get(predicted_class, 0.0))
         return PredictionResult(
             predicted_class=predicted_class,
             confidence=confidence,
             probabilities=probabilities,
+            status=row.get("status", "PREDICTED"),
+            calibration_status=row.get("calibration_status", "CALIBRATION_UNAVAILABLE"),
+            calibrated_confidence=row.get("calibrated_confidence"),
+            abstained=row.get("status") == "ABSTAINED",
+            abstention_reasons=("MODEL_NOT_QUALIFIED",) if row.get("status") == "ABSTAINED" else (),
             model=identity,
             request_id=request_id,
             duration_ms=duration_ms,

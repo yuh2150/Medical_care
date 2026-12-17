@@ -1,9 +1,22 @@
+name: medicalcare-care-agent
 services:
   care-agent:
+    image: medicalcare-care-agent:${IMAGE_TAG:-local}
+    init: true
+    cpus: 2
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options: {max-size: '10m', max-file: '3'}
     build:
       context: ..
       dockerfile: ai-agent/Dockerfile
-    env_file: .env
+    env_file: ${CARE_AGENT_ENV_FILE:-.env}
+    environment:
+      CARE_STATE_PATH: /state/care-agent.sqlite3
+      # Plain HTTP is accepted by the app only in local/development mode.
+      CARE_CORE_ORIGIN: ${CARE_DOCKER_CORE_ORIGIN:-http://core:4000}
+    extra_hosts: ['core:host-gateway']
     ports:
       - "127.0.0.1:8010:8010"
     volumes:

@@ -24,7 +24,7 @@ def run(args, data=None):
 
 def main():
     env = dict(line.split('=', 1) for line in (RUNTIME / 'runtime.env').read_text().splitlines() if '=' in line)
-    os.environ.update(S3_ENDPOINT_URL='http://127.0.0.1:19090', S3_ACCESS_KEY='recovery-drill',
+    os.environ.update(S3_ENDPOINT_URL='http://127.0.0.1:19092', S3_ACCESS_KEY='recovery-drill',
                       S3_SECRET_KEY=env['STAGING_ACCESS_SECRET'], S3_BUCKET='source',
                       QDRANT_URL='http://127.0.0.1:16333', QDRANT_COLLECTION='medical-ai-rag',
                       DATABASE_URL='postgresql://postgres@recovery-drill/source', RECOVERY_ENVIRONMENT='recovery')

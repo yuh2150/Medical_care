@@ -6,8 +6,10 @@ service:
   port: 8000
 
 env:
-  MODEL_URI: "models:/ham10000-vit/Development"
-  MODEL_NAME: "ham10000-vit"
+  MODEL_NAME: "skin22-efficientnet-b0"
+  SKIN_MODEL_PROVIDER: "local"
+  SKIN_MODEL_CHECKPOINT: "artifacts/skin22/model/model.pt"
+  SKIN_MODEL_METADATA: "artifacts/skin22/model/metadata.json"
   SERVICE_NAME: "medicalcare-fastapi"
   ENVIRONMENT: "dev"
   OTEL_TRACING_ENABLED: "true"

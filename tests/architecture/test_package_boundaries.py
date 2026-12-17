@@ -25,7 +25,9 @@ def _imports_below(path: Path) -> set[str]:
 def test_api_does_not_import_ml_trainers_or_evaluators():
     imports = _imports_below(SOURCE_ROOT / "medical_ai" / "api")
     assert not any("model_trainer" in item or "model_evaluator" in item for item in imports)
-    assert not any(item == name or item.startswith(f"{name}.") for item in imports for name in ("sqlalchemy", "boto3", "mlflow"))
+    assert not any(
+        item == name or item.startswith(f"{name}.") for item in imports for name in ("sqlalchemy", "boto3", "mlflow")
+    )
     assert not any(item.startswith("services.inference") for item in imports)
 
 
@@ -56,7 +58,7 @@ def test_new_packages_and_legacy_entrypoints_import():
     assert callable(importlib.import_module("medical_ai.bootstrap.api").create_app)
     assert callable(importlib.import_module("medical_ai.api.main").create_app)
     importlib.import_module("medical_ai.ml.pipelines.stage_01_data_ingestion")
-    importlib.import_module("medical_ai.ml.components.model_trainer")
+    importlib.import_module("medical_ai.ml.skin.pipeline")
     importlib.import_module("medical_ai.platform.registry.mlflow_registry")
     importlib.import_module("services.inference")
     assert callable(importlib.import_module("serving.fastapi_app.main").create_app)

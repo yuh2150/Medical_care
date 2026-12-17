@@ -34,20 +34,20 @@ documents = {
 (runtime / 'documents-core.env').write_text(''.join(f'{k}={v}\n' for k, v in documents.items()), encoding='utf-8')
 (runtime / "compose.env").write_text("RAG_DEMO_RUNTIME_DIR=" + runtime.as_posix() + "\n", encoding="utf-8")
 nginx = (ROOT / "ai-agent/staging/nginx.conf").read_text()
-nginx = nginx.replace("    location / { proxy_pass http://api:4000;", "    location = /staging-rag/chat {\n"
+nginx = nginx.replace("    location / { proxy_pass http://core_backend;", "    location = /staging-rag/chat {\n"
     "        proxy_pass http://host.docker.internal:18802/v1/demo/rag/chat;\n"
-    "        proxy_read_timeout 75s;\n    }\n    location / { proxy_pass http://api:4000;", 1)
+    "        proxy_read_timeout 75s;\n    }\n    location / { proxy_pass http://core_backend;", 1)
 assert "/staging-rag/chat" in nginx
 nginx = nginx.replace('    location = /staging-rag/chat',
     '    location ^~ /staging-documents/ {\n'
     '        client_max_body_size 21m;\n'
-    '        proxy_pass http://host.docker.internal:18800/;\n'
+    '        proxy_pass http://ingestion_backend/;\n'
     '        proxy_read_timeout 660s;\n'
     '    }\n    location = /staging-rag/chat', 1)
 nginx = nginx.replace('    location ^~ /staging-documents/',
     '    location ^~ /staging-skin/ {\n'
-    '        client_max_body_size 11m;\n'
-    '        proxy_pass http://host.docker.internal:18808/;\n'
+    '        client_max_body_size 21m;\n'
+    '        proxy_pass http://skin_backend/;\n'
     '        proxy_read_timeout 75s;\n'
     '    }\n    location ^~ /staging-documents/', 1)
 (runtime / "nginx.conf").write_text(nginx, encoding="utf-8")

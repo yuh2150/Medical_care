@@ -32,13 +32,19 @@ Trong Grafana: dashboard **Staging → RAG and Airflow staging**; Explore chọn
 ## Khởi động lại sau khi Docker/máy tính dừng
 
 ```powershell
-cd D:\HOCTAP8\Medical_care
+cd D:\Project\MedicalCare\medicalcare-ai
 ./integration/rag_staging/start.ps1
 ```
 
 Script chỉ khởi động project `medicalcare-rag-staging`, Airflow staging và API ingestion ở loopback, không trigger DAG. Nó reuse credential/volume/model/corpus đã tạo. Lần đầu cần image Airflow đã build theo `airflow/README.md`, môi trường Python hiện có và local model `artifacts/models/bge-m3`.
 
-API đang dùng Python 3.12 của `.venv` trên host, canonical adapters và local pretrained BGE weights; nginx container làm TLS gateway. Đây là deployment **ingestion-only**, không phải image Full AI API/GPU monolith hoặc bản production. Code startup thực tế: `python -m integration.rag_staging.serve`. Process nền ghi log tại `.cache/rag-staging/logs/`; cần khởi động lại sau reboot. Store/monitor chạy container và có named volume riêng. Không mount hay thay production database/network.
+Cập nhật 2026-12-14: API ingestion chạy bằng image Full AI CPU trong Compose,
+factory vẫn là `medical_ai.bootstrap.rag_ingestion:create_app` và chỉ mở route ingestion.
+Gateway gọi `ingestion-api:8000` qua Docker DNS động; không cần daemon Python trên host.
+Model mount read-only, audit có named volume riêng. Profile `skin-research` mở thêm
+`ai-api:8001` ở host port 18808, giữ nguyên clinical/model release holds.
+Xem [runbook Docker chung](../../../DOCKER.md) và báo cáo mới; các số liệu ngày
+11/12 phía trên là bằng chứng lịch sử, không bị ghi đè.
 
 ## Chạy batch tiếp theo một cách có kiểm soát
 

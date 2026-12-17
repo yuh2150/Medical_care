@@ -6,6 +6,8 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
+from medical_ai.agents.domain.skin_context import SkinContext
+
 
 class AgentRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
@@ -14,6 +16,10 @@ class AgentRequest(BaseModel):
     roles: set[str] = Field(default_factory=set)
     scopes: set[str] = Field(default_factory=set)
     image_uri: str | None = None
+    image_uris: list[str] = Field(default_factory=list, max_length=5)
+    top_k: int = Field(default=3, ge=1, le=22)
+    skin_context: SkinContext | None = None
+    xai_method: str = Field(default="gradcam", pattern=r"^(none|gradcam|gradcam\+\+)$")
     document_id: str | None = None
     claim_text: str | None = Field(default=None, min_length=1, max_length=4000)
     patient_id: str | None = Field(default=None, min_length=1, max_length=128)
@@ -31,6 +37,7 @@ class AgentRequest(BaseModel):
     retry_limit: int = Field(default=0, ge=0, le=2)
     workflow_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
     conversation_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    skin_evidence_candidates: list[str] = Field(default_factory=list, max_length=5)
     rag_document_ids: list[str] | None = Field(default=None, min_length=1, max_length=20)
     max_retrieval_attempts: int = Field(default=1, ge=1, le=2)
 
@@ -48,17 +55,20 @@ class ToolResult(BaseModel):
     status: Literal["success", "rejected", "unavailable", "failed"]
     data: dict[str, Any] = Field(default_factory=dict)
     citations: list[CitationReference] = Field(default_factory=list)
-    error_code: Literal[
-        "authorization_denied",
-        "policy_denied",
-        "timeout",
-        "dependency_error",
-        "insufficient_evidence",
-        "invalid_evidence",
-        "capability_unavailable",
-        "execution_budget_exhausted",
-        "invalid_request",
-    ] | None = None
+    error_code: (
+        Literal[
+            "authorization_denied",
+            "policy_denied",
+            "timeout",
+            "dependency_error",
+            "insufficient_evidence",
+            "invalid_evidence",
+            "capability_unavailable",
+            "execution_budget_exhausted",
+            "invalid_request",
+        ]
+        | None
+    ) = None
     attempts: int = Field(default=1, ge=1, le=3)
 
 
@@ -90,6 +100,7 @@ class ClinicalSafetyState(BaseModel):
 
 
 class AgentResponse(BaseModel):
+    skin_analysis: dict | None = None
     answer: str
     citations: list[CitationReference] = Field(default_factory=list)
     escalated: bool

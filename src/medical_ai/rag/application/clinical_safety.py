@@ -71,10 +71,13 @@ class MedicalSafetyGate:
     """Conservative lexical guardrails; not a clinical triage or semantic judge."""
 
     _emergency = re.compile(
-        r"\b(?:chest pain|chest feels tight|cannot breathe|difficulty breathing|"
-        r"can't breathe|shortness of breath|trouble breathing|"
-        r"stroke symptoms|suicidal|đau ngực|đau thắt ngực|khó thở|"
-        r"không thở được|đột quỵ|tự tử)\b",
+        r"\b(?:chest pain|chest pressure|chest feels tight|cannot breathe|difficulty breathing|"
+        r"breathing difficulty|can't breathe|shortness of breath|trouble breathing|"
+        r"stroke symptoms|stroke signs|facial drooping|slurred speech|sudden paralysis|"
+        r"unconscious|loss of consciousness|not waking up|anaphylaxis|throat swelling|"
+        r"severe bleeding|suicidal|urgent emergency|"
+        r"đau ngực|đau thắt ngực|khó thở|không thở được|đột quỵ|ngất xỉu|co giật|"
+        r"chảy máu ồ ạt|sốc phản vệ|tự tử)\b",
         re.IGNORECASE,
     )
     _personal_advice = re.compile(

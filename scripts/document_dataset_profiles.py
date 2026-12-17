@@ -50,11 +50,10 @@ def read(path):
 def main():
     state = read("AI_PROJECT_STATUS.json")
     kg = state["knowledge_graph"]
-    ham = read("artifacts/skin_v2/dataset/split_evidence.json")
+    scin = read("artifacts/scin/prepared/validation.json")
     frozen = read("artifacts/benchmarks/fresh/biored/frozen-manifest.json")
     corpus = read("artifacts/knowledge/v2/manifest.json")
     terms = read("artifacts/ontology/mesh2026/draft-registry.json")
-    digits = read("artifacts/skin_v2/ood_digits/manifest.json")
     profiles = []
 
     def profile(name, values):
@@ -63,35 +62,35 @@ def main():
         profiles.append({"name": name, **dict(zip(FIELDS, values, strict=True))})
 
     profile(
-        "HAM10000 training/validation/test",
+        "Google SCIN case-level research dataset",
         [
-            "Dermoscopy image classification data",
-            "HAM10000 authors; local Kaggle ingestion configuration",
-            "https://doi.org/10.1038/sdata.2018.161 ; configs/pipeline/data.yaml names kmader/skin-cancer-mnist-ham10000",
+            "Consented dermatology photographs with dermatologist label weights",
+            "Google SCIN",
+            "https://github.com/google-research-datasets/scin",
             "Local source metadata SHA-bound snapshot; original release version from source data",
-            "Dataset reuse licence receipt must be verified separately; paper/code licence not substituted",
+            "SCIN Data Use License; receipt retained with source",
             "Research skin classification, calibration and reliability",
             "JPG + CSV + JSONaudit",
-            "artifacts/data_ingestion/raw ; artifacts/skin_v2/dataset",
-            "lesion_id,image_id,dx,dx_type,age,sex,localization,image_path,image_sha256",
-            "See detailed HAM dictionary; lesion_id group, image_id image, dx diagnosis",
-            10015,
-            ["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"],
-            {k: v["class_distribution"] for k, v in ham["splits"].items()},
+            "artifacts/scin/source ; artifacts/scin/prepared",
+            "case_id,path,label,sha256,pixel_hash,near_group,group,split",
+            "Source case group, canonical research label, duplicate cluster and frozen split",
+            scin.get("images", "Read validation receipt"),
+            scin.get("classes", []),
+            scin.get("class_distribution", {}),
             "Public anonymized image identifiers/class names only; no redistributed image in handbook",
             "Resize/normalize224 per selected model; labels/checkpoint metadata binding",
-            "Missing images/ambiguous duplicate bytes raise; age missing not silently diagnosis-imputed",
+            "Exclude ambiguous labels, corrupt images and conflicting duplicate clusters",
             "ImageNet normalization in actual predictor; preserve class order",
             "Train-only transforms configured; no new dermatology training in this turn",
-            "Audit image_id and pixel/file hash overlaps plus lesion groups",
+            "Audit case IDs, pixel/file hashes and perceptual duplicate clusters",
             "Group/image/hash overlap0; patient/site/pretraining disjointness not proven",
-            {k: {"rows": v["rows"], "groups": v["groups"]} for k, v in ham["splits"].items()},
-            ham["source_metadata_sha256"],
-            "Immutable split CSV hashes in split_evidence.json",
-            "Restore original permitted raw archive/config; prepare_skin_dataset refuses existing output",
-            "Train→validation selection→validation calibration→independent test→gate→ABSTAINED",
-            "prepare_skin_dataset.py; splits.py; dataset_audit.py; train/evaluate_skin_v2.py",
-            "ViT; no old HAM checkpoint used to claim leakage fixed",
+            scin.get("split_cases", {}),
+            scin.get("manifest_sha256"),
+            "Immutable manifest and source SHA receipts",
+            "scripts/skin.py prepare --download; refuses an existing dataset output",
+            "Train→validation selection→separate calibration→explicit test→gate→ABSTAINED",
+            "scripts/skin.py; medical_ai.ml.skin",
+            "EfficientNet-B0; no clinically qualified checkpoint",
             "accuracy/macroF1/balancedrecall/AUC/ECE/Brier/NLL/latency/OOD",
             "Small imbalanced dermoscopy distribution; smartphone generalization unproven",
             "Verify original image reuse rights; research images are not proof of clinical deployment permission",
@@ -329,41 +328,6 @@ def main():
         ],
     )
     profile(
-        "UCI digit OOD",
-        [
-            digits["scope"],
-            digits["attribution"],
-            digits["doi"],
-            digits["retrieved_at"],
-            digits["license"],
-            "Limited non-dermatology input scope for confidence-based OOD evaluation",
-            "Original TXT + derived PNG + JSON manifest",
-            "artifacts/skin_v2/ood_digits",
-            "split,row,source,label,path,pixels_sha256,file_sha256,source_sha256",
-            "Digit label0-9; val/test role for OOD threshold and evaluation, not lesion labels",
-            len(digits["records"]),
-            10,
-            dict(Counter(str(r["split"]) + ":" + str(r["label"]) for r in digits["records"])),
-            "Digit identifiers/labels; no clinical image examples",
-            "Derive image rendition per fetch_ood_digits source code",
-            "Verify file and pixel hashes",
-            "Image preprocessing follows tested skin model",
-            "No medical synthetic OOD generation",
-            "Pixel overlap0; original writer-disjoint split per receipt",
-            "Digit separation not sufficient for smartphone/clinical domain shift",
-            "300validation/300test from source splits",
-            sha256((ROOT / "artifacts/skin_v2/ood_digits/manifest.json").read_bytes()).hexdigest(),
-            "Immutable source/derived image receipts",
-            "scripts/fetch_ood_digits.py with UCI source and licence",
-            "Validation threshold selection→held OOD metrics only",
-            "fetch_ood_digits.py; evaluate_skin_v2.py",
-            "Skin ViT maximum calibrated confidence, not general semantic OODmodel",
-            "AUROC/TPR/FPR",
-            "ExternalclinicalOODvalidated=false; measured detector weak",
-            "CC-BY4attribution; no hospital/patient claims",
-        ],
-    )
-    profile(
         "OCR engineering rendition",
         [
             "One clean page rendered from permitted publisher text",
@@ -489,11 +453,11 @@ def main():
             "Generic7label multilingual NER, no clinical certification",
         ],
         [
-            "HAM10000 ViT standard20",
-            state["tasks"]["skin_training_standard20"]["details"]["model_sha256"],
-            "Verify pretrained/data terms separately",
-            "artifacts/skin_v2/training_standard20",
-            "New lesion-disjoint checkpoint; gatefail and ABSTAINED",
+            "SCIN EfficientNet-B0",
+            "Model hash in metadata.json; research only",
+            "SCIN Data Use License and timm pretrained terms",
+            "artifacts/scin/model",
+            "Not qualified; automatic promotion blocked",
         ],
     ]
     append(

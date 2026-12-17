@@ -11,7 +11,6 @@ from medical_ai.agents.graph.clinical_graph import build_clinical_graph
 from medical_ai.agents.graph.state import AgentState
 from medical_ai.agents.policies.clinical_policy import ClinicalPolicy
 from medical_ai.agents.policies.clinical_policy_engine import ClinicalPolicyEngine
-from medical_ai.agents.tools.calling import ValidatedToolCalling
 from medical_ai.agents.tools.registry import ToolRegistry
 from medical_ai.rag.application.agentic_retrieval import plan_queries
 
@@ -29,13 +28,16 @@ class RunAgent:
         review_pause: Callable[[AgentRequest, AgentState], tuple[str, str, str]] | None = None,
         agentic_rag_enabled: bool = False,
     ) -> None:
+        self._registry = registry
         self._policy_engine = policy_engine or ClinicalPolicyEngine()
         self._graph = build_clinical_graph(registry=registry, policy=policy, policy_engine=self._policy_engine)
         self._audit_sink = audit_sink
         self._review_pause = review_pause
         self._agentic_rag_enabled = agentic_rag_enabled
         self.conversations = ConceptConversationMemory()
-        self.tool_calling = ValidatedToolCalling(registry)
+
+    def close(self) -> None:
+        self._registry.close()
 
     def execute(self, request: AgentRequest) -> AgentResponse:
         risk = self._policy_engine.preflight(request)
@@ -73,7 +75,11 @@ class RunAgent:
             )
             return response
         request = self.conversations.resolve(request)
-        if self._agentic_rag_enabled and plan_queries(request.message).decision == "clarify":
+        if (
+            self._agentic_rag_enabled
+            and not (request.image_uri or request.image_uris or request.skin_evidence_candidates)
+            and plan_queries(request.message).decision == "clarify"
+        ):
             self._audit_sink(
                 AgentAuditEvent(
                     request_id=self._audit_id(request.request_id),
@@ -99,6 +105,8 @@ class RunAgent:
         final_state = AgentState.model_validate(self._graph.invoke(initial_state.model_dump()))
         if final_state.response is None:
             raise RuntimeError("Clinical graph completed without a response")
+        if request.image_uri or request.image_uris:
+            self.conversations.remember_skin(request, final_state.tool_results)
         if final_state.response.requires_clinician_review and self._review_pause is not None:
             review_id, resume_token, status = self._review_pause(request, final_state)
             final_state.response = final_state.response.model_copy(

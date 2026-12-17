@@ -1,22 +1,23 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Protocol
+
+
+class StageService(Protocol):
+    def run(self): ...
+
 
 from medical_ai.core.result import StageResult
-from medical_ai.ml.services.data.ingestion_service import DataIngestionService
-from medical_ai.ml.services.data.transformation_service import DataTransformationService
-from medical_ai.ml.services.data.validation_service import DataValidationService
-from medical_ai.ml.services.model.evaluator_service import ModelEvaluatorService
-from medical_ai.ml.services.model.trainer_service import ModelTrainerService
 
 
 @dataclass(slots=True)
 class TrainingPipelineServices:
-    ingestion: DataIngestionService
-    validation: DataValidationService
-    transformation: DataTransformationService
-    trainer: ModelTrainerService
-    evaluator: ModelEvaluatorService
+    ingestion: StageService
+    validation: StageService
+    transformation: StageService
+    trainer: StageService
+    evaluator: StageService
 
 
 class TrainingPipelineOrchestrator:

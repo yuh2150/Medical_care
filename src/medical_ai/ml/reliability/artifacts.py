@@ -33,13 +33,17 @@ class CalibrationArtifact:
     validation_ece_after: float
     validation_brier_before: float
     validation_brier_after: float
+    fit_split: str = "validation"
 
     @classmethod
     def load(cls, path: str | Path) -> CalibrationArtifact:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
         if payload.get("schema_version") != 1 or payload.get("artifact_type") != "temperature_scaling":
             raise ValueError("Unsupported calibration artifact schema")
-        if payload.get("fit_split") != "validation" or payload.get("leakage_check_passed") is not True:
+        if (
+            payload.get("fit_split") not in {"validation", "calibration"}
+            or payload.get("leakage_check_passed") is not True
+        ):
             raise ValueError("Calibration artifact was not fit on an approved leakage-free validation split")
         expected = _canonical_hash(payload)
         if payload.get("artifact_sha256") != expected:
@@ -55,13 +59,17 @@ class CalibrationArtifact:
             raise ValueError("Calibration validation set is too small")
         metrics = payload.get("validation_metrics", {})
         return cls(
-            artifact_version=str(payload["artifact_version"]), artifact_sha256=expected,
+            fit_split=payload["fit_split"],
+            artifact_version=str(payload["artifact_version"]),
+            artifact_sha256=expected,
             model_sha256=_sha256(payload["model_sha256"], "model_sha256"),
             preprocessing_sha256=_sha256(payload["preprocessing_sha256"], "preprocessing_sha256"),
             preprocessing_version=str(payload["preprocessing_version"]),
-            class_labels=tuple(labels), temperature=float(temperature),
+            class_labels=tuple(labels),
+            temperature=float(temperature),
             validation_manifest_sha256=_sha256(
-                payload["validation_manifest_sha256"], "validation_manifest_sha256",
+                payload["validation_manifest_sha256"],
+                "validation_manifest_sha256",
             ),
             validation_count=count,
             validation_ece_before=float(metrics["ece_before"]),
@@ -70,8 +78,9 @@ class CalibrationArtifact:
             validation_brier_after=float(metrics["brier_after"]),
         )
 
-    def compatible(self, *, model_sha256: str, preprocessing_sha256: str,
-                   preprocessing_version: str, class_labels: list[str]) -> bool:
+    def compatible(
+        self, *, model_sha256: str, preprocessing_sha256: str, preprocessing_version: str, class_labels: list[str]
+    ) -> bool:
         return (
             self.model_sha256 == model_sha256
             and self.preprocessing_sha256 == preprocessing_sha256
@@ -112,21 +121,24 @@ class OodThresholdArtifact:
         if int(payload.get("in_distribution_count", 0)) < 20 or int(payload.get("ood_count", 0)) < 20:
             raise ValueError("OOD validation cohorts are too small")
         return cls(
-            artifact_version=str(payload["artifact_version"]), artifact_sha256=expected,
+            artifact_version=str(payload["artifact_version"]),
+            artifact_sha256=expected,
             model_sha256=_sha256(payload["model_sha256"], "model_sha256"),
             calibration_artifact_sha256=_sha256(
-                payload["calibration_artifact_sha256"], "calibration_artifact_sha256",
+                payload["calibration_artifact_sha256"],
+                "calibration_artifact_sha256",
             ),
             preprocessing_sha256=_sha256(payload["preprocessing_sha256"], "preprocessing_sha256"),
-            method="msp", threshold=float(threshold),
+            method="msp",
+            threshold=float(threshold),
             in_distribution_manifest_sha256=_sha256(
-                payload["in_distribution_manifest_sha256"], "in_distribution_manifest_sha256",
+                payload["in_distribution_manifest_sha256"],
+                "in_distribution_manifest_sha256",
             ),
             ood_manifest_sha256=_sha256(payload["ood_manifest_sha256"], "ood_manifest_sha256"),
         )
 
-    def compatible(self, *, model_sha256: str, calibration_sha256: str,
-                   preprocessing_sha256: str) -> bool:
+    def compatible(self, *, model_sha256: str, calibration_sha256: str, preprocessing_sha256: str) -> bool:
         return (
             self.model_sha256 == model_sha256
             and self.calibration_artifact_sha256 == calibration_sha256

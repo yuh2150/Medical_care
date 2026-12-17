@@ -46,8 +46,9 @@ class DataSchemaEnforcer:
             if series.eq("").any():
                 issues["empty_required"].append(col)
 
-        if "dx" in df.columns:
-            labels = set(self._normalize_series(df["dx"]).str.lower().unique().tolist())
+        label_column = "label" if "label" in df.columns else "dx"
+        if label_column in df.columns:
+            labels = set(self._normalize_series(df[label_column]).str.lower().unique().tolist())
             allowed = {v.lower() for v in self.config.allowed_labels}
             issues["invalid_labels"] = sorted(labels - allowed)
 

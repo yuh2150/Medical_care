@@ -112,7 +112,7 @@ python pipeline_mlflow_tracking.py
 ## Helm / Kubernetes
 
 - Helm chart: infra/helm/medicalcare-mlops (templates dang trống).
-- KServe manifest: infra/kubernetes/kserve/ham10000-inferenceservice.yaml
+- Skin inference remains the existing FastAPI local/ONNX adapter; see ../SKIN_ANALYSIS.md. No new KServe serving stack is provisioned.
 
 ## Config theo env
 

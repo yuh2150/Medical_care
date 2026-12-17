@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "source": "User-requested research Accuracy gate revision on 2026-12-14: 0.75 to 0.70; other thresholds and clinical/OOD review holds unchanged",
+  "min_accuracy": 0.70,
+  "min_macro_f1": 0.65,
+  "min_macro_recall": 0.65,
+  "min_auc": 0.75,
+  "max_ece": 0.08,
+  "max_latency_ms": 122.0,
+  "ood_scope_required": [
+    "non_dermatology",
+    "unsupported_modality",
+    "clinical_smartphone",
+    "corrupted"
+  ],
+  "ood_release_requires_independent_review": true
+}

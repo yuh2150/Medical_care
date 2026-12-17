@@ -6,6 +6,9 @@
 !src/medical_ai/
 !src/medical_ai/care_agent/
 !src/medical_ai/care_agent/*.py
+!src/medical_ai/agents/
+!src/medical_ai/agents/**/
+!src/medical_ai/agents/**/*.py
 !src/medical_ai/rag/
 !src/medical_ai/rag/application/
 !src/medical_ai/rag/application/clinical_safety.py

@@ -6,3 +6,4 @@ services:
       STAGING_ISOLATED: 'true'
       DEPLOYMENT_ENVIRONMENT: staging
       SKIN_AI_URL: https://core.internal/staging-skin
+      MEDICAL_AI_AGENT_URL: https://core.internal/staging-skin

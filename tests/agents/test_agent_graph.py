@@ -33,14 +33,21 @@ class FakeRagTool:
         if self.sufficient:
             citations = [
                 CitationReference(
-                    document_id="doc-1", chunk_id="chunk-1", source_uri="s3://documents/doc-1", source_name="guide.pdf", score=0.9
+                    document_id="doc-1",
+                    chunk_id="chunk-1",
+                    source_uri="s3://documents/doc-1",
+                    source_name="guide.pdf",
+                    score=0.9,
                 )
             ]
         return ToolResult(
             tool_name=self.name,
             status="success",
-            data={"answer": "Evidence-backed answer", "insufficient_evidence": not self.sufficient,
-                  "citation_evidence_valid": self.sufficient},
+            data={
+                "answer": "Evidence-backed answer",
+                "insufficient_evidence": not self.sufficient,
+                "citation_evidence_valid": self.sufficient,
+            },
             citations=citations,
         )
 
@@ -73,7 +80,13 @@ def test_rag_route_propagates_citations_and_audits_without_raw_pii():
     rag = FakeRagTool()
     runner, audit_events = _runner(rag)
     response = runner.execute(
-        AgentRequest(message="What does the clinical guide say?", user_id="patient-123", roles={"clinical_user"}, scopes={"rag:read"}, request_id="trace-1")
+        AgentRequest(
+            message="What does the clinical guide say?",
+            user_id="patient-123",
+            roles={"clinical_user"},
+            scopes={"rag:read"},
+            request_id="trace-1",
+        )
     )
     assert rag.called
     assert not response.escalated
@@ -88,7 +101,9 @@ def test_ml_route_calls_ml_tool_then_requires_clinician_escalation():
     ml = FakeMlTool()
     runner, _ = _runner(ml)
     response = runner.execute(
-        AgentRequest(message="Classify this image", image_uri="s3://uploads/image.png", roles={"clinician"}, scopes={"ml:infer"})
+        AgentRequest(
+            message="Classify this image", image_uri="s3://uploads/image.png", roles={"clinician"}, scopes={"ml:infer"}
+        )
     )
     assert ml.called
     assert response.escalated
@@ -114,16 +129,28 @@ def test_no_evidence_forces_escalation():
 
 def test_rag_tool_calls_the_canonical_rag_service():
     citation = Citation(
-        document_id="doc-1", chunk_id="chunk-1", source_uri="s3://documents/doc-1", source_name="guide.pdf", start_offset=0, end_offset=10, score=0.9
+        document_id="doc-1",
+        chunk_id="chunk-1",
+        source_uri="s3://documents/doc-1",
+        source_name="guide.pdf",
+        start_offset=0,
+        end_offset=10,
+        score=0.9,
     )
-    service = SimpleNamespace(answer=lambda **_: SimpleNamespace(answer="Evidence", citations=[citation],
-        insufficient_evidence=False, provenance={"citation_evidence_valid": True}))
+    service = SimpleNamespace(
+        answer=lambda **_: SimpleNamespace(
+            answer="Evidence",
+            citations=[citation],
+            insufficient_evidence=False,
+            provenance={"citation_evidence_valid": True},
+        )
+    )
     result = RagTool(service).execute(AgentRequest(message="Question", roles={"clinical_user"}, scopes={"rag:read"}))
     assert result.status == "success"
     assert result.citations[0].document_id == "doc-1"
 
 
-def test_ml_tool_calls_the_canonical_predict_image_service():
+def test_skin_tool_cannot_bypass_trustworthy_analysis_with_generic_predictor():
     class PredictImageService:
         def __init__(self) -> None:
             self.request_id = None
@@ -132,7 +159,7 @@ def test_ml_tool_calls_the_canonical_predict_image_service():
             self.request_id = request_id
             assert image.value == "s3://uploads/image.png"
             return PredictionResult(
-                predicted_class="mel",
+                predicted_class="ECZEMA",
                 confidence=0.9,
                 model=ModelIdentity(name="model", uri="models:/model@champion", version="1", alias="champion"),
             )
@@ -141,9 +168,9 @@ def test_ml_tool_calls_the_canonical_predict_image_service():
     result = MlInferenceTool(service).execute(
         AgentRequest(message="Classify", image_uri="s3://uploads/image.png", request_id="trace-ml")
     )
-    assert result.status == "success"
-    assert result.data["model"]["version"] == "1"
-    assert service.request_id == "trace-ml"
+    assert result.status == "unavailable"
+    assert result.data["status"] == "MODEL_UNAVAILABLE"
+    assert service.request_id is None
 
 
 def test_agent_package_has_no_direct_infrastructure_dependencies():

@@ -18,8 +18,23 @@ class AgentTool(Protocol):
 class ToolRegistry:
     """Role-and-scope allow-list enforced before every tool invocation."""
 
-    def __init__(self, tools: list[AgentTool]) -> None:
+    def __init__(self, tools: list[AgentTool], *, max_workers: int = 8) -> None:
         self._tools = {tool.name: tool for tool in tools}
+        self._max_workers = max(1, int(max_workers))
+        self._executor: ThreadPoolExecutor | None = None
+
+    def _get_executor(self) -> ThreadPoolExecutor:
+        if self._executor is None:
+            self._executor = ThreadPoolExecutor(
+                max_workers=self._max_workers,
+                thread_name_prefix="medical-ai-tool",
+            )
+        return self._executor
+
+    def close(self) -> None:
+        if self._executor is not None:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+            self._executor = None
 
     def has(self, tool_name: str) -> bool:
         return tool_name in self._tools
@@ -53,34 +68,29 @@ class ToolRegistry:
             return ToolResult(tool_name=tool_name, status="rejected", data={"reason": decision.reason}, error_code="authorization_denied")
         tool = self._tools[tool_name]
         max_attempts = 1 + request.retry_limit if getattr(tool, "idempotent", False) else 1
+        executor = self._get_executor()
         for attempt in range(1, max_attempts + 1):
-            executor = ThreadPoolExecutor(max_workers=1)
+            target = getattr(tool, "execute_with_context", None)
+            future = executor.submit(target, request, context) if target else executor.submit(tool.execute, request)
             try:
-                target = getattr(tool, "execute_with_context", None)
-                future = executor.submit(target, request, context) if target else executor.submit(tool.execute, request)
-                try:
-                    result = future.result(timeout=request.tool_timeout_seconds)
-                    return result.model_copy(update={"attempts": attempt})
-                except TimeoutError:
-                    future.cancel()
+                result = future.result(timeout=request.tool_timeout_seconds)
+                return result.model_copy(update={"attempts": attempt})
+            except TimeoutError:
+                future.cancel()
+                return ToolResult(
+                    tool_name=tool_name,
+                    status="failed",
+                    data={"reason": "Tool timeout"},
+                    error_code="timeout",
+                    attempts=attempt,
+                )
+            except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
+                if attempt == max_attempts:
                     return ToolResult(
                         tool_name=tool_name,
                         status="failed",
-                        data={"reason": "Tool timeout"},
-                        error_code="timeout",
+                        data={"reason": "Tool dependency failed"},
+                        error_code="dependency_error",
                         attempts=attempt,
                     )
-                except Exception:  # noqa: BLE001 - retain existing third-party failure boundary
-                    if attempt == max_attempts:
-                        return ToolResult(
-                            tool_name=tool_name,
-                            status="failed",
-                            data={"reason": "Tool dependency failed"},
-                            error_code="dependency_error",
-                            attempts=attempt,
-                        )
-            finally:
-                # A running synchronous call cannot be forcibly stopped; never wait
-                # for it after the request deadline or emit its late result.
-                executor.shutdown(wait=False, cancel_futures=True)
         raise RuntimeError("Unreachable specialist retry state")

@@ -25,7 +25,7 @@ class DataLineageVisualizer:
             {"id": "ingestion", "label": "Data Ingestion", "path": str(root / "data_ingestion")},
             {"id": "validation", "label": "Data Validation", "path": str(root / "data_validation")},
             {"id": "transformation", "label": "Data Transformation", "path": str(root / "data_transformation")},
-            {"id": "training", "label": "Model Training", "path": str(root / "experiments/vit_ham10000")},
+            {"id": "training", "label": "Model Training", "path": str(root / "scin/model")},
             {"id": "evaluation", "label": "Model Evaluation", "path": str(root / "reports/model_evaluation")},
             {"id": "registry", "label": "Model Registry", "path": str(root / "reports/model_registry")},
             {"id": "packaging", "label": "Model Packaging", "path": str(root / "packages/model")},
@@ -57,8 +57,8 @@ class DataLineageVisualizer:
     def _to_mermaid(self, nodes: list[dict[str, str]], edges: list[dict[str, str]]) -> str:
         lines = ["graph TD"]
         for node in nodes:
-            label = self._node_label(node).replace("\"", "'")
-            lines.append(f"  {node['id']}[\"{label}\"]")
+            label = self._node_label(node).replace('"', "'")
+            lines.append(f'  {node["id"]}["{label}"]')
         for edge in edges:
             lines.append(f"  {edge['from']} --> {edge['to']}")
         return "\n".join(lines) + "\n"

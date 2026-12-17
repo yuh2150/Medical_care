@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -14,6 +16,7 @@ from medical_ai.api.api.internal import router as internal_router
 from medical_ai.api.api.knowledge_graph import router as graph_router
 from medical_ai.api.api.rag import router as rag_router
 from medical_ai.api.dependencies.auth import auth_guard, validate_auth_settings
+from medical_ai.api.middleware.rate_limit import SlidingWindowRateLimitMiddleware
 from medical_ai.platform.observability.config import ObservabilitySettings
 from medical_ai.platform.observability.logging_config import get_logger, setup_logging
 from medical_ai.platform.observability.metrics import ObservabilityMetrics
@@ -41,9 +44,28 @@ def create_api_application(container: ApplicationContainer) -> FastAPI:
     metrics = ObservabilityMetrics(namespace=settings.service_name.replace("-", "_"))
     logger = get_logger(__name__)
 
-    app = FastAPI(title=settings.service_name, version="0.1.0")
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        try:
+            yield
+        finally:
+            if hasattr(container, "close"):
+                container.close()
+
+    app = FastAPI(title=settings.service_name, version="0.1.0", lifespan=lifespan)
     app.state.container = container
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        # Never echo raw rejected input values (may contain PHI or credentials).
+        sanitized = [
+            {"loc": list(err.get("loc", ())), "msg": err.get("msg", "Invalid value"), "type": err.get("type", "value_error")}
+            for err in exc.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": sanitized})
+
     instrument_fastapi_app(app, tracer_provider=tracer_provider, settings=settings)
+    app.add_middleware(SlidingWindowRateLimitMiddleware)
     app.add_middleware(RequestContextMiddleware, metrics=metrics, settings=settings)
     app.include_router(metrics.router(path=settings.metrics_path))
     app.include_router(inference_router)

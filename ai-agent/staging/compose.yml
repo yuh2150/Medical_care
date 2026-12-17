@@ -1,6 +1,15 @@
 name: medicalcare-staging
+x-runtime: &runtime
+  restart: unless-stopped
+  security_opt: [no-new-privileges:true]
+  cpus: 2
+  mem_limit: 768m
+  logging:
+    driver: json-file
+    options: {max-size: '10m', max-file: '3'}
 services:
   mongo:
+    <<: *runtime
     image: mongo:8.0
     command: [mongod, --replSet, stagingrs0, --bind_ip_all]
     volumes: [mongo-staging:/data/db]
@@ -10,6 +19,9 @@ services:
       timeout: 5s
       retries: 30
   mongo-init:
+    restart: 'no'
+    cpus: 1
+    mem_limit: 256m
     image: mongo:8.0
     depends_on:
       mongo: {condition: service_healthy}
@@ -17,6 +29,8 @@ services:
     command:
       - 'try { rs.status(); } catch (e) { if(e.codeName!=="NotYetInitialized") throw e; rs.initiate({_id:"stagingrs0",members:[{_id:0,host:"mongo:27017"}]}); } while(!db.hello().isWritablePrimary) { sleep(200); }'
   redis:
+    <<: *runtime
+    mem_limit: 256m
     image: redis:7-alpine
     command: [redis-server, --save, '', --appendonly, 'no']
     healthcheck:
@@ -25,6 +39,11 @@ services:
       timeout: 3s
       retries: 20
   api:
+    <<: *runtime
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
     image: medicalcare-staging-api:local
     build:
       context: ${CORE_SOURCE_ROOT:?Set CORE_SOURCE_ROOT}
@@ -54,6 +73,9 @@ services:
       timeout: 5s
       retries: 30
   care-agent:
+    <<: *runtime
+    init: true
+    mem_limit: 512m
     image: medicalcare-staging-care-agent:local
     build:
       context: ../..
@@ -80,20 +102,33 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
   gateway:
+    <<: *runtime
+    cpus: 1
+    mem_limit: 128m
     image: nginx:1.28-alpine
     extra_hosts: ['host.docker.internal:host-gateway']
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ${STAGING_RUNTIME_DIR:?Set runtime dir}/tls:/tls:ro
     ports: ['127.0.0.1:15443:443']
+    healthcheck:
+      test: [CMD-SHELL, 'wget --no-check-certificate -q -O /dev/null https://127.0.0.1/api/v1/health/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 10
     networks:
       edge: {}
       default:
         aliases: [core.internal, care.internal]
     depends_on:
       api: {condition: service_healthy}
-      care-agent: {condition: service_started}
+      care-agent: {condition: service_healthy}
   web:
+    <<: *runtime
+    init: true
+    read_only: true
+    tmpfs: [/tmp, '/app/.next/cache:uid=1000,gid=1000,mode=0700']
+    cap_drop: [ALL]
     image: medicalcare-staging-web:local
     build:
       context: ${CLIENT_SOURCE_ROOT:?Set CLIENT_SOURCE_ROOT}

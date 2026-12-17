@@ -601,7 +601,7 @@
     },
     "kb_multisource_collection": {
       "status": "COMPLETED",
-      "updated_at": "2026-12-06T04:02:11.538678+00:00",
+      "updated_at": "2026-12-13T19:23:35.741464+00:00",
       "acceptance_criteria": [
         "Actual publisher content with retained rights evidence",
         "Content-addressed immutable versions",
@@ -610,56 +610,46 @@
         "Per-source blockers retained"
       ],
       "evidence": [
-        "artifacts\\knowledge\\v2\\manifest.json"
+        "artifacts\\knowledge\\papers-v1\\manifest.json"
       ],
       "details": {
-        "collected": 42,
-        "publisher_count": 5,
-        "blocked_sources": [
-          {
-            "source_id": "cdc-diabetes",
-            "exception": "HTTPError",
-            "reason": "403 Client Error: Forbidden for url: https://www.cdc.gov/diabetes/about/index.html"
-          },
-          {
-            "source_id": "who-vietnam-steps",
-            "exception": "PdfStreamError",
-            "reason": "Stream has ended unexpectedly"
-          }
-        ],
+        "collected": 3,
+        "publisher_count": 1,
+        "blocked_sources": [],
         "approval_status": "draft"
       },
       "blockers": []
     },
     "kb_source_permissions": {
       "status": "BLOCKED",
-      "updated_at": "2026-12-06T04:02:11.556677+00:00",
+      "updated_at": "2026-12-13T19:18:57.092285+00:00",
       "acceptance_criteria": [
         "All requested publishers have usable, verified document rights"
       ],
       "evidence": [
-        "artifacts\\knowledge\\v2\\manifest.json"
+        "artifacts\\knowledge\\dermatology-papers-v1\\manifest.json"
       ],
       "details": {},
       "blockers": [
-        "cdc-diabetes: 403 Client Error: Forbidden for url: https://www.cdc.gov/diabetes/about/index.html",
-        "who-vietnam-steps: Stream has ended unexpectedly"
+        "pmc-acne-review-2024: PMC article is not explicitly CC-BY licensed",
+        "pmc-atopic-dermatitis-review-2024: [Errno 2] No such file or directory: 'artifacts\\\\knowledge\\\\dermatology-papers-v1\\\\pmc-atopic-dermatitis-review-2024\\\\51623c68941a56f27beb8c1eff7698ae377780ce588dfe95c78bdb029a1fe37e\\\\publisher-paragraphs-v2\\\\receipts\\\\e4df7e4d549b2465412309766b9833fc0a245fcf91a1a33186e674066f68833a.json'",
+        "pmc-psoriasis-review-2025: [Errno 2] No such file or directory: 'artifacts\\\\knowledge\\\\dermatology-papers-v1\\\\pmc-psoriasis-review-2025\\\\d22a48fd69b85bd9fed3243979924efd4aaf9e4600e9f05547be43f54a585f2d\\\\publisher-paragraphs-v2\\\\receipts\\\\1ad035cbb533fc162f3062e7ffb6bbd42ae60532d92e2b2d33288173a557b759.json'"
       ]
     },
     "kb_semantic_ingestion": {
       "status": "COMPLETED",
-      "updated_at": "2026-12-06T11:27:26.638206+00:00",
+      "updated_at": "2026-12-13T19:36:34.009673+00:00",
       "acceptance_criteria": [
         "Actual licensed documents indexed through canonical semantic pipeline",
         "Provenance remains attached and approvals stay draft"
       ],
       "evidence": [
-        "artifacts\\evidence\\knowledge_advanced\\2cf29d9b1b2c44e28a5a5e51f044e2de\\result.json",
-        "artifacts\\knowledge\\v2\\manifest.json"
+        "artifacts\\evidence\\knowledge_advanced\\abfb137363b44cf3b7231fc04dd96033\\result.json",
+        "artifacts\\knowledge\\papers-v1\\manifest.json"
       ],
       "details": {
-        "documents": 42,
-        "chunks": 447,
+        "documents": 3,
+        "chunks": 176,
         "generation_executed": false
       },
       "blockers": []
@@ -7534,9 +7524,54 @@
       "task_id": "evidence_bundle",
       "status": "COMPLETED",
       "at": "2026-12-06T11:46:13.751032+00:00"
+    },
+    {
+      "task_id": "kb_multisource_collection",
+      "status": "IN_PROGRESS",
+      "at": "2026-12-13T19:18:08.906578+00:00"
+    },
+    {
+      "task_id": "kb_multisource_collection",
+      "status": "FAILED",
+      "at": "2026-12-13T19:18:57.076815+00:00"
+    },
+    {
+      "task_id": "kb_source_permissions",
+      "status": "BLOCKED",
+      "at": "2026-12-13T19:18:57.092285+00:00"
+    },
+    {
+      "task_id": "kb_multisource_collection",
+      "status": "IN_PROGRESS",
+      "at": "2026-12-13T19:21:28.861797+00:00"
+    },
+    {
+      "task_id": "kb_multisource_collection",
+      "status": "COMPLETED",
+      "at": "2026-12-13T19:23:35.741464+00:00"
+    },
+    {
+      "task_id": "kb_semantic_ingestion",
+      "status": "IN_PROGRESS",
+      "at": "2026-12-13T19:29:03.535864+00:00"
+    },
+    {
+      "task_id": "kb_semantic_ingestion",
+      "status": "COMPLETED",
+      "at": "2026-12-13T19:32:25.285404+00:00"
+    },
+    {
+      "task_id": "kb_semantic_ingestion",
+      "status": "IN_PROGRESS",
+      "at": "2026-12-13T19:33:15.941888+00:00"
+    },
+    {
+      "task_id": "kb_semantic_ingestion",
+      "status": "COMPLETED",
+      "at": "2026-12-13T19:36:34.009673+00:00"
     }
   ],
-  "updated_at": "2026-12-06T11:46:13.751032+00:00",
+  "updated_at": "2026-12-13T19:36:34.009673+00:00",
   "summary": {
     "counts": {
       "COMPLETED": 51,

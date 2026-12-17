@@ -1,7 +1,7 @@
 import os
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
 
 from medical_ai.api.dependencies.auth import Principal, internal_auth_guard, require_role, require_scope, require_tenant
 from medical_ai.api.dependencies.container import get_container
@@ -115,13 +115,19 @@ def trigger_train(request: TrainRequest):
 
 @router.get("/debug/model")
 def debug_model(container=Depends(get_container)):
+    env = (container.settings.environment if hasattr(container, "settings") else os.getenv("ENVIRONMENT", "local")).strip().lower()
+    if env in {"prod", "production", "staging"}:
+        raise HTTPException(status_code=404, detail="Not found")
     return {"status": "ok", "model": container.model_predictor.status()}
 
 
 @router.get("/inference/orphan-inventory")
-def inference_orphan_inventory(tenant_id: str, limit: int = 100,
-                               principal: Principal = Depends(internal_auth_guard),
-                               container=Depends(get_container)):
+def inference_orphan_inventory(
+    tenant_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    principal: Principal = Depends(internal_auth_guard),
+    container=Depends(get_container),
+):
     require_tenant(principal, tenant_id)
     require_role(principal, {"admin"})
     require_scope(principal, "internal:write")

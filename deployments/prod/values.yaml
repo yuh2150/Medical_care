@@ -12,8 +12,10 @@ ingress:
   enabled: false  # Enable only after an NGINX ingress host and TLS secret are provisioned.
 
 env:
-  MODEL_URI: "models:/ham10000-vit/Production"
-  MODEL_NAME: "ham10000-vit"
+  MODEL_NAME: "skin22-efficientnet-b0"
+  SKIN_MODEL_PROVIDER: "local"
+  SKIN_MODEL_CHECKPOINT: "artifacts/skin22/model/model.pt"
+  SKIN_MODEL_METADATA: "artifacts/skin22/model/metadata.json"
   SERVICE_NAME: "medicalcare-fastapi"
   ENVIRONMENT: "prod"
   DATABASE_INIT_ON_STARTUP: "false"

@@ -60,97 +60,23 @@ Real RAG batch and monitoring staging (5 draft documents, 39 chunks/vectors): [a
 
 There is no supported Streamlit entry point in this checkout. Research training/evaluation scripts and existing artifacts are retained; they are not part of the staging startup instructions.
 
-## Skin research integration: SCIN / EfficientNet-B0
+## Skin Disease Classification — Kaggle 22 classes
 
-The canonical FastAPI API now supports an explicitly configured EfficientNet-B0 research
-artifact through the same local predictor, image resolver, uncertainty policy and tenant-bound
-Grad-CAM store as ViT. Existing ViT imports remain compatible. The application default is
-unchanged; EfficientNet currently **always abstains** because no SCIN candidate is qualified.
-Missing local artifacts with `SKIN_MODEL_PROVIDER=local` do not fall back to MLflow.
+The active pipeline uses pinned `pacificrm/skindiseasedataset` version6 and EfficientNet-B0,
+with ordered English/Vietnamese mapping, duplicate-group split, staged fine-tuning, calibration,
+Grad-CAM/Grad-CAM++, ONNX CPU inference and existing FastAPI/LangGraph integration.
+See [implementation, dataset audit, commands and actual validation](SKIN_ANALYSIS.md).
+For `env_cv`, controlled generalization ablations, attribution diagnostics and scoped API
+benchmarks, see [training guide and experiment status](SKIN_GENERALIZATION.md).
+For upload → model → conversation memory → RAG/Knowledge Graph, see
+[Skin Agent API flow and safety scope](SKIN_AGENT_FLOW.md).
+Current research plan: 5 head epochs + at most45 fine-tuning epochs, batch64 after a
+measured RTX5060Ti profile, per-epoch resume checkpoints and MLflow failure tracking.
 
-The reference [MTC-Hackathon](https://github.com/hassan1brahim/MTC-Hackathon/tree/f4260a0e1594be39277bd80a6a646eb96fed5eb1)
-was audited at commit `f4260a0e1594be39277bd80a6a646eb96fed5eb1`. Its weights strict-load,
-but source/weight licensing and training split provenance are unverified. Its eight output
-names match SCIN self-reported categories; they are not eight validated disease diagnoses.
-The reported 98.96% accuracy is unverified. No upstream application code or weights are
-included in a deployed release. The staging model was independently smoke-trained using
-the [Apache-2.0 timm ImageNet backbone](https://huggingface.co/timm/efficientnet_b0.ra_in1k).
+The authenticated `/v1/agents/skin-analysis` accepts1–5 images plus optional caller-supplied
+history and XAI selection. No frontend. Metadata is optional and is not fabricated or inferred
+from an image. Unknown_Normal is not OOD detection or confirmation of health.
 
-[SCIN](https://github.com/google-research-datasets/scin) is provided by Google and collaborators
-under the [SCIN Data Use License](https://github.com/google-research-datasets/scin/blob/main/LICENSE),
-including attribution and prohibition of re-identification. It is not the CC BY-NC license
-claimed by the reference README. Original data is preserved; no disease labels are invented.
-The source metadata contains 5,033 cases / 10,407 image paths. Only a **32-case / 68-image
-research subset** was downloaded and verified in this run, with dermatologist dominant
-differential labels Eczema/Urticaria. These are smoke targets, not newly released classes.
-
-Run from this repo with Python 3.12 and `PYTHONPATH=src`:
-
-```powershell
-uv sync --group training
-$env:PYTHONPATH='src'
-$env:HF_HOME=(Join-Path (Get-Location) '.cache/huggingface')
-python -m scripts.scin_pipeline inspect --output artifacts/scin/metadata-audit.json
-python -m scripts.scin_pipeline prepare --classes Eczema Urticaria --cases-per-class 16 --download --output artifacts/scin/new-dataset-version
-python -m scripts.scin_pipeline smoke-train --dataset artifacts/scin/new-dataset-version --output artifacts/scin/new-training-version --max-batches 4
-python -m scripts.benchmark_skin_model --checkpoint artifacts/scin/new-training-version/model.pt --metadata artifacts/scin/new-training-version/metadata.json --output artifacts/scin/new-export-version --export
-```
-
-`inspect`/`prepare` expect the official `scin_cases.csv`, `scin_labels.csv` and `LICENSE`
-under `artifacts/scin/source`. Downloads are confined to official public image keys.
-Preparation hashes and decodes all selected images, groups case IDs plus byte/pixel and
-dHash duplicate candidates before splitting, and writes source provenance. Balancing and
-augmentation never touch validation/calibration/test. CPU smoke training updates the head
-for a bounded number of batches; it is **not full backbone fine-tuning**. The two-case
-calibration and two-case test subsets remain unused; this sample cannot qualify a model.
-Benchmarking uses synthetic input and reports 5 warmups / 30 warm requests, model-only
-latency, whole-process RSS, artifact size and Torch/ONNX parity. It is not clinical evaluation.
-
-Serving configuration (paths must identify matching versioned artifacts):
-
-```dotenv
-SKIN_MODEL_PROVIDER=local
-SKIN_MODEL_RUNTIME=onnx
-MODEL_NAME=scin-smoke-research
-SKIN_MODEL_CHECKPOINT=artifacts/scin/smoke_training_v2/model.pt
-SKIN_MODEL_METADATA=artifacts/scin/smoke_benchmark_v2/metadata.json
-SKIN_MODEL_ONNX=artifacts/scin/smoke_benchmark_v2/model.onnx
-```
-
-ONNX classification uses CPUExecutionProvider. Grad-CAM uses matching FP32 PyTorch weights;
-normal classification disables gradients and explanation hooks are serialized with forwards.
-ONNX and checkpoint hashes, class order and preprocessing are checked before use. Temperature
-and OOD artifacts must match the checkpoint and metadata; no existing ViT calibration is reused.
-Basic quality checks reject images below 96 pixels on either side or grayscale standard
-deviation below 2; these are conservative information checks, not validated blur/skin detectors.
-
-Staging uses the **existing full API**, not a new Flask app:
-
-```powershell
-python -m integration.final_validation.skin_runtime
-# Separate terminal, after normal staging preparation and gateway config generation:
-docker compose --env-file .cache/care-staging/runtime.env --env-file .cache/litellm-staging/compose.env -f ai-agent/staging/compose.yml -f integration/litellm/staging.override.yaml -f integration/final_validation/skin.override.yaml up -d --build api web
-python -m integration.final_validation.skin_probe
-node ../medicalcare-client/scripts/e2e/staging/skin.cjs
-```
-
-Open [Admin model validation](http://127.0.0.1:3330/admin/skin-model). Core requires Admin,
-`SKIN_RESEARCH_ENABLED=true`, `STAGING_ISOLATED=true` and `DEPLOYMENT_ENVIRONMENT=staging`.
-It uses the existing HTTPS gateway and server-issued `ml:infer` JWT; browser credentials
-never reach AI. Core refuses non-abstaining research results. The UI displays uncertainty
-and an authenticated Grad-CAM blob, never a confirmed diagnosis or confidence-derived severity.
-The feature is disabled by default and cannot be enabled in production by its flag alone.
-
-The inference API remains `POST /v1/predict` with a color PNG/JPEG/WebP multipart `file`
-(10 MiB max), authenticated `ml:infer` scope. For research, expect `status=ABSTAINED`,
-`calibrated_confidence=null`, and reasons including `MODEL_NOT_QUALIFIED`,
-`CALIBRATION_UNAVAILABLE`, `OOD_NOT_VALIDATED`. Retrieve explanations using the existing
-`GET /v1/vision/artifacts/{id}` with the same tenant. Insufficient images return `INVALID_IMAGE`;
-unavailable artifacts return `MODEL_UNAVAILABLE`. The Core research bridge maps insufficient
-quality to a validation error and does not expose internal storage/model paths.
-
-For measured results, cleanup decisions, P0/P1/P2 blockers and acceptance evidence, see
-[Skin integration report](../verification/SKIN_MODEL_INTEGRATION.md). Full training, expanded
-taxonomy, external OOD, calibration, subgroup evaluation, INT8 accuracy qualification and
-production selection are still pending. Original ViT experiments, datasets, research evidence,
-database volumes and all existing release gates are preserved.
+SCIN/PASSION workflows/checkpoints remain explicit legacy profiles for reproducibility.
+Only bounded technical checks/smoke have run; full training and clinical release remain blocked
+pending source-rights, label/data audit and experiment review. Smoke accuracy is not clinical evidence.

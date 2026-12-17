@@ -45,7 +45,7 @@ def main() -> None:
     health_urls = {
         "minio": "http://127.0.0.1:58000/minio/health/live",
         "qdrant": "http://127.0.0.1:56333/readyz",
-        "opensearch": "http://127.0.0.1:58001/_cluster/health",
+        "opensearch": "http://127.0.0.1:19201/_cluster/health",
         "neo4j": "http://127.0.0.1:57474/",
     }
     health = {}

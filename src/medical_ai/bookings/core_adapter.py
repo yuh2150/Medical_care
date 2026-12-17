@@ -119,7 +119,12 @@ class MedicalCoreBookingAdapter:
             raise ValueError("Explicit Core token issuer/audience required")
         self._base = base_url.rstrip("/")
         self._issuer, self._audience, self._tokens = issuer, audience, tokens
+        self._owns_client = client is None
         self._client = client or httpx.Client(timeout=httpx.Timeout(10, connect=3), follow_redirects=False)
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
 
     def _headers(self, *, tenant_id: str, subject_id: str) -> dict[str, str]:
         scopes = frozenset({"appointments:confirm"})

@@ -11,9 +11,13 @@ from PIL import Image
 from medical_ai.ml.domain.models import ResolvedImage
 from medical_ai.ml.infrastructure.efficientnet import EfficientNetSkin
 from medical_ai.ml.infrastructure.local_skin import LocalSkinPredictor
-from medical_ai.ml.reliability.dataset_audit import file_sha256
 from medical_ai.ml.reliability.evaluation import evaluate_classification
-from scripts.scin_pipeline import assign_splits, weighted_label
+from medical_ai.ml.skin.data import assign_splits, file_sha256
+from medical_ai.ml.skin.taxonomy import weighted_label as _weighted_label
+
+
+def weighted_label(cell):
+    return _weighted_label(cell)[0]
 
 
 @pytest.fixture(scope="module")
@@ -21,15 +25,27 @@ def fixture_model(tmp_path_factory):
     root = tmp_path_factory.mktemp("efficientnet")
     torch.manual_seed(42)
     torch.set_num_threads(2)
-    labels = ["synthetic-a", "synthetic-b"]
+    labels = ["ECZEMA", "URTICARIA"]
     model = EfficientNetSkin(2)
     checkpoint = root / "model.pt"
-    torch.save({"model_state_dict": model.state_dict(), "classes": labels}, checkpoint)
+    torch.save(
+        {"state_dict": model.state_dict(), "class_labels": labels, "preprocessing_version": "scin-rgb224-v1"},
+        checkpoint,
+    )
     metadata = root / "metadata.json"
-    metadata.write_text(json.dumps({"schema_version": 1, "architecture": "efficientnet_b0",
-                                    "class_labels": labels, "image_size": [224, 224],
-                                    "normalization": {"mean": [.485, .456, .406], "std": [.229, .224, .225]},
-                                    "checkpoint_sha256": file_sha256(checkpoint), "release_status": "RESEARCH_ONLY"}))
+    metadata.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "architecture": "efficientnet_b0",
+                "class_labels": labels,
+                "image_size": [224, 224],
+                "normalization": {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+                "checkpoint_sha256": file_sha256(checkpoint),
+                "release_status": "RESEARCH_ONLY",
+            }
+        )
+    )
     path = root / "fixture.png"
     Image.fromarray(np.random.default_rng(42).integers(0, 256, (224, 224, 3), dtype=np.uint8)).save(path)
     return root, checkpoint, metadata, ResolvedImage(str(path), None, path.name)
@@ -79,14 +95,22 @@ def test_onnx_export_matches_torch_and_rejects_tampered_onnx(fixture_model, tmp_
     model = torch_predictor.load()
     onnx_path = tmp_path / "model.onnx"
     sample = torch.randn(1, 3, 224, 224)
-    torch.onnx.export(model, (sample,), str(onnx_path), input_names=["images"], output_names=["logits"],
-                      opset_version=17, dynamo=False)
+    torch.onnx.export(
+        model,
+        (sample,),
+        str(onnx_path),
+        input_names=["images"],
+        output_names=["logits"],
+        opset_version=17,
+        dynamo=False,
+    )
     value = json.loads(metadata.read_text())
     value["onnx_sha256"] = file_sha256(onnx_path)
     new_metadata = tmp_path / "metadata.json"
     new_metadata.write_text(json.dumps(value))
-    runtime = LocalSkinPredictor(checkpoint_path=str(checkpoint), metadata_path=str(new_metadata),
-                                 runtime="onnx", onnx_path=str(onnx_path))
+    runtime = LocalSkinPredictor(
+        checkpoint_path=str(checkpoint), metadata_path=str(new_metadata), runtime="onnx", onnx_path=str(onnx_path)
+    )
     result = runtime.predict_image(image)
     baseline = torch_predictor.predict_image(image)
     assert result.probabilities == pytest.approx(baseline.probabilities, abs=1e-5)
@@ -105,19 +129,30 @@ def test_ambiguous_or_invalid_labels_are_not_invented(cell):
 
 
 def test_dermatologist_dominant_label_and_grouped_case_splits():
-    assert weighted_label("{'Eczema':0.8,'Other':0.2}") == "Eczema"
-    rows = [{"case_id": f"{label}-{i}", "label": label,
-             "image_sha256": f"{label}-{i}", "pixel_sha256": f"{label}-{i}"}
-            for label in ("A", "B") for i in range(15)]
+    assert weighted_label("{'Eczema':0.8,'Other':0.2}") == "ECZEMA"
+    rows = [
+        {
+            "case_id": f"{label}-{i}",
+            "label": label,
+            "image_sha256": f"{label}-{i}",
+            "pixel_sha256": f"{label}-{i}",
+            "near_group": f"{label}-{i}",
+        }
+        for label in ("ECZEMA", "URTICARIA")
+        for i in range(15)
+    ]
     rows.append({**rows[0], "case_id": "duplicate-case"})
     frame = assign_splits(pd.DataFrame(rows))
     assert frame.groupby("image_sha256").split.nunique().max() == 1
     assert frame.groupby("case_id").split.nunique().max() == 1
     assert set(frame.split) == {"train", "val", "calibration", "test"}
     assert frame.equals(assign_splits(pd.DataFrame(rows)))
-    rows[-1]["label"] = "B"
-    with pytest.raises(ValueError, match="conflicting"):
-        assign_splits(pd.DataFrame(rows))
+    shuffled = assign_splits(pd.DataFrame(rows).sample(frac=1, random_state=7))
+    assert frame.set_index("case_id").split.to_dict() == shuffled.set_index("case_id").split.to_dict()
+    rows[-1]["label"] = "URTICARIA"
+    clean = assign_splits(pd.DataFrame(rows))
+    assert "ECZEMA-0" not in set(clean.case_id)
+    assert "duplicate-case" not in set(clean.case_id)
 
 
 def test_binary_research_metrics_have_real_auc():
@@ -136,11 +171,15 @@ def research_service(predictor):
         items[f"s3://test/{key}"] = data
         return f"s3://test/{key}"
 
-    store = SimpleNamespace(put_bytes=put, get_bytes=items.__getitem__, exists=items.__contains__,
-                            delete=lambda key: items.pop(key, None), uri_for_key=lambda key: f"s3://test/{key}")
+    store = SimpleNamespace(
+        put_bytes=put,
+        get_bytes=items.__getitem__,
+        exists=items.__contains__,
+        delete=lambda key: items.pop(key, None),
+        uri_for_key=lambda key: f"s3://test/{key}",
+    )
     resolver = PredictImage(predictor=predictor, object_store=store)
-    return resolver, TrustworthySkinAnalysis(resolver=resolver, predictor=predictor,
-                                            artifacts=SkinArtifactStore(store))
+    return resolver, TrustworthySkinAnalysis(resolver=resolver, predictor=predictor, artifacts=SkinArtifactStore(store))
 
 
 def test_real_research_classifier_preserves_abstention_through_agent_tool(fixture_model):
@@ -150,10 +189,15 @@ def test_real_research_classifier_preserves_abstention_through_agent_tool(fixtur
     _, checkpoint, metadata, image = fixture_model
     predictor = LocalSkinPredictor(checkpoint_path=str(checkpoint), metadata_path=str(metadata))
     resolver, service = research_service(predictor)
-    result = MlInferenceTool(resolver, skin_analysis_service=service).execute(AgentRequest(
-        message="Inspect this synthetic fixture", image_uri=image.local_path, tenant_id="research-test",
-        roles={"admin"}, scopes={"ml:infer"},
-    ))
+    result = MlInferenceTool(resolver, skin_analysis_service=service).execute(
+        AgentRequest(
+            message="Inspect this synthetic fixture",
+            image_uri=image.local_path,
+            tenant_id="research-test",
+            roles={"admin"},
+            scopes={"ml:infer"},
+        )
+    )
     assert result.data["status"] == "ABSTAINED"
     assert result.data["requires_review"]
     assert result.data["prediction"]["abstention_reason"] == "MODEL_NOT_QUALIFIED"

@@ -71,7 +71,7 @@ def main() -> None:
     )
     repository.create_schema()
     index = QdrantVectorIndex(url="http://127.0.0.1:56333", collection_name="nci_" + run_id)
-    sparse = OpenSearchBm25Retriever(url="http://127.0.0.1:58001", index_name="nci-" + run_id)
+    sparse = OpenSearchBm25Retriever(url="http://127.0.0.1:19201", index_name="nci-" + run_id)
     embeddings = BgeM3Embedding(model_name="artifacts/models/bge-m3")
     embeddings._load_model().max_seq_length = 512
     dense = QdrantDenseRetriever(index=index, embeddings=embeddings)
@@ -104,7 +104,7 @@ def main() -> None:
         )
         ingests.append(result)
         print(f"Ingested {path.stem}: {result.chunks_indexed} chunks", flush=True)
-    requests.post(f"http://127.0.0.1:58001/nci-{run_id}/_refresh", timeout=10).raise_for_status()
+    requests.post(f"http://127.0.0.1:19201/nci-{run_id}/_refresh", timeout=10).raise_for_status()
     query = QueryProcessor().process("What are the main types of skin cancer?")
     candidates = asyncio.run(retriever.search(query=query, filters=RetrievalFilters(tenant_id=tenant)))
     assert candidates and any("dense" in c.retrieval_sources for c in candidates)
@@ -143,7 +143,7 @@ def main() -> None:
         current_document_id=current.document_id,
         content=source.read_bytes() + b"\n\nSource attribution: National Cancer Institute.\n",
     )
-    requests.post(f"http://127.0.0.1:58001/nci-{run_id}/_refresh", timeout=10).raise_for_status()
+    requests.post(f"http://127.0.0.1:19201/nci-{run_id}/_refresh", timeout=10).raise_for_status()
     try:
         service.promote_prepared(
             tenant_id=tenant,
@@ -166,7 +166,7 @@ def main() -> None:
     # Cleanup only the test replacement's tenant-bound indexes; raw data is retained.
     index.delete_document(tenant_id=tenant, document_id=replacement.document.document_id)
     sparse.delete_document(tenant_id=tenant, document_id=replacement.document.document_id)
-    requests.post(f"http://127.0.0.1:58001/nci-{run_id}/_refresh", timeout=10).raise_for_status()
+    requests.post(f"http://127.0.0.1:19201/nci-{run_id}/_refresh", timeout=10).raise_for_status()
     assert index.list_document_chunk_ids(tenant_id=tenant, document_id=replacement.document.document_id) == []
     assert sparse.list_document_chunk_ids(tenant_id=tenant, document_id=replacement.document.document_id) == []
     answer = service.answer(tenant_id=tenant, question=query.dense_query)
@@ -188,7 +188,7 @@ def main() -> None:
             "postgres": "127.0.0.1:55434",
             "minio": "127.0.0.1:58000",
             "qdrant": "127.0.0.1:56333",
-            "opensearch": "127.0.0.1:58001",
+            "opensearch": "127.0.0.1:19201",
         },
         "documents": [{"id": r.document.document_id, "chunks": r.chunks_indexed} for r in ingests],
         "hybrid_candidates": len(candidates),

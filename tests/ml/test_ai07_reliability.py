@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -15,9 +14,9 @@ from medical_ai.ml.reliability.artifacts import (
     finalize_artifact,
 )
 from medical_ai.ml.reliability.calibration import calibration_metrics, fit_temperature
-from medical_ai.ml.reliability.dataset_audit import audit_manifests
 from medical_ai.ml.reliability.evaluation import evaluate_ood, prediction_drift, selective_risk
 from medical_ai.ml.reliability.policy import VisionReliabilityPolicy
+from medical_ai.ml.skin.data import assign_splits
 
 
 class MemoryStore:
@@ -44,24 +43,28 @@ class MemoryStore:
 
 
 def _calibration_payload() -> dict:
-    return finalize_artifact({
-        "schema_version": 1,
-        "artifact_type": "temperature_scaling",
-        "artifact_version": "calibration-v1",
-        "model_sha256": "a" * 64,
-        "preprocessing_sha256": "b" * 64,
-        "preprocessing_version": "imagenet-224-v1",
-        "class_labels": ["a", "b"],
-        "temperature": 1.7,
-        "fit_split": "validation",
-        "leakage_check_passed": True,
-        "validation_manifest_sha256": "c" * 64,
-        "validation_count": 20,
-        "validation_metrics": {
-            "ece_before": 0.3, "ece_after": 0.1,
-            "brier_before": 0.4, "brier_after": 0.2,
-        },
-    })
+    return finalize_artifact(
+        {
+            "schema_version": 1,
+            "artifact_type": "temperature_scaling",
+            "artifact_version": "calibration-v1",
+            "model_sha256": "a" * 64,
+            "preprocessing_sha256": "b" * 64,
+            "preprocessing_version": "imagenet-224-v1",
+            "class_labels": ["a", "b"],
+            "temperature": 1.7,
+            "fit_split": "validation",
+            "leakage_check_passed": True,
+            "validation_manifest_sha256": "c" * 64,
+            "validation_count": 20,
+            "validation_metrics": {
+                "ece_before": 0.3,
+                "ece_after": 0.1,
+                "brier_before": 0.4,
+                "brier_after": 0.2,
+            },
+        }
+    )
 
 
 def test_temperature_scaling_uses_valid_multiclass_validation_data():
@@ -89,12 +92,16 @@ def test_calibration_artifact_integrity_and_model_compatibility(tmp_path: Path):
     path.write_text(json.dumps(payload), encoding="utf-8")
     artifact = CalibrationArtifact.load(path)
     assert artifact.compatible(
-        model_sha256="a" * 64, preprocessing_sha256="b" * 64,
-        preprocessing_version="imagenet-224-v1", class_labels=["a", "b"],
+        model_sha256="a" * 64,
+        preprocessing_sha256="b" * 64,
+        preprocessing_version="imagenet-224-v1",
+        class_labels=["a", "b"],
     )
     assert not artifact.compatible(
-        model_sha256="d" * 64, preprocessing_sha256="b" * 64,
-        preprocessing_version="imagenet-224-v1", class_labels=["a", "b"],
+        model_sha256="d" * 64,
+        preprocessing_sha256="b" * 64,
+        preprocessing_version="imagenet-224-v1",
+        class_labels=["a", "b"],
     )
     payload["temperature"] = 0.9
     path.write_text(json.dumps(payload), encoding="utf-8")
@@ -103,14 +110,24 @@ def test_calibration_artifact_integrity_and_model_compatibility(tmp_path: Path):
 
 
 def test_ood_threshold_requires_external_validation_provenance(tmp_path: Path):
-    payload = finalize_artifact({
-        "schema_version": 1, "artifact_type": "ood_threshold", "artifact_version": "ood-v1",
-        "model_sha256": "a" * 64, "calibration_artifact_sha256": "b" * 64,
-        "preprocessing_sha256": "c" * 64, "method": "msp", "threshold": 0.55,
-        "threshold_split": "ood_validation", "external_ood_validated": True,
-        "in_distribution_manifest_sha256": "d" * 64, "ood_manifest_sha256": "e" * 64,
-        "in_distribution_count": 40, "ood_count": 40,
-    })
+    payload = finalize_artifact(
+        {
+            "schema_version": 1,
+            "artifact_type": "ood_threshold",
+            "artifact_version": "ood-v1",
+            "model_sha256": "a" * 64,
+            "calibration_artifact_sha256": "b" * 64,
+            "preprocessing_sha256": "c" * 64,
+            "method": "msp",
+            "threshold": 0.55,
+            "threshold_split": "ood_validation",
+            "external_ood_validated": True,
+            "in_distribution_manifest_sha256": "d" * 64,
+            "ood_manifest_sha256": "e" * 64,
+            "in_distribution_count": 40,
+            "ood_count": 40,
+        }
+    )
     path = tmp_path / "ood.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
     assert OodThresholdArtifact.load(path).threshold == 0.55
@@ -138,14 +155,20 @@ def test_abstention_policy_is_fail_closed_and_review_cannot_override():
     unavailable = VisionReliabilityPolicy.decide()
     assert unavailable.status == "ABSTAINED"
     assert unavailable.reasons == (
-        "CALIBRATION_UNAVAILABLE", "OOD_NOT_VALIDATED", "REVIEW_REQUIRED",
+        "CALIBRATION_UNAVAILABLE",
+        "OOD_NOT_VALIDATED",
+        "REVIEW_REQUIRED",
     )
     ood = VisionReliabilityPolicy.decide(
-        calibration_available=True, ood_validated=True, is_ood=True,
+        calibration_available=True,
+        ood_validated=True,
+        is_ood=True,
     )
     assert ood.status == "ABSTAINED" and "OUT_OF_SCOPE" in ood.reasons
     approved = VisionReliabilityPolicy.decide(
-        calibration_available=True, ood_validated=True, is_ood=False,
+        calibration_available=True,
+        ood_validated=True,
+        is_ood=False,
     )
     assert approved.status == "PREDICTED" and approved.requires_review
 
@@ -158,33 +181,34 @@ def test_prediction_drift_calculation_has_no_fake_threshold():
     assert "passed" not in shifted
 
 
-def test_manifests_are_blocked_by_lesion_leakage(tmp_path):
-    if os.environ.get("MEDICALCARE_TEST_AUDITED_ASSETS") == "true":
-        root, expected_overlap = Path("artifacts/data_transformation"), 374
-    else:
-        # An isolated overlap fixture tests the same gate without shipping the medical dataset.
-        root, expected_overlap = tmp_path / "synthetic-manifests", 1
-        image = tmp_path / "synthetic-image.bin"
-        image.write_bytes(b"synthetic fixture; audit only checks file existence")
-        for split, group in (("train", "shared"), ("val", "shared"), ("test", "independent")):
-            directory = root / split
-            directory.mkdir(parents=True)
-            (directory / "manifest.csv").write_text(
-                f'image_id,dx,image_path,lesion_id\n{split},nv,"{image}",{group}\n', encoding="utf-8",
-            )
-    audit = audit_manifests(root)
-    assert audit["files_complete"]
-    assert not audit["leakage_check_passed"]
-    assert not audit["calibration_eligible"]
-    assert audit["group_overlap"]["train_val"]["count"] == expected_overlap
+def test_case_split_rejects_cross_label_duplicate_clusters():
+    import pandas as pd
+
+    frame = pd.DataFrame(
+        [
+            {
+                "case_id": str(i),
+                "label": "ECZEMA" if i % 2 else "URTICARIA",
+                "image_sha256": "same",
+                "pixel_sha256": "same",
+                "near_group": "same",
+            }
+            for i in range(24)
+        ]
+    )
+    result = assign_splits(frame)
+    assert result.empty  # Conflicting duplicate annotations are excluded, never leaked across splits.
 
 
 def test_tenant_artifact_retention_and_deletion():
     store = MemoryStore()
     artifacts = SkinArtifactStore(store, retention_days=1)
     artifact_id = artifacts.put_gradcam(
-        tenant_id="tenant-a", inference_id="inference", image_hash="a" * 64,
-        model_hash="b" * 64, png=b"png",
+        tenant_id="tenant-a",
+        inference_id="inference",
+        image_hash="a" * 64,
+        model_hash="b" * 64,
+        png=b"png",
     )
     assert not artifacts.delete_gradcam(tenant_id="tenant-b", artifact_id=artifact_id)
     metadata_uri = next(uri for uri in store.items if uri.endswith("metadata.json"))

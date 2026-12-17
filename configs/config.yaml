@@ -11,7 +11,7 @@ includes:
   - base/logging.yaml
   - base/observability.yaml
 
-  - pipeline/data.yaml
+
   - pipeline/model.yaml
   - pipeline/evaluation.yaml
   - pipeline/deployment.yaml

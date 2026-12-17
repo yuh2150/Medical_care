@@ -1,59 +1,241 @@
 services:
   prometheus:
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://127.0.0.1:9090/-/ready
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
     image: prom/prometheus:v2.52.0
     volumes:
-      - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ../observability/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    - ../observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    - ../observability/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+    - prometheus_data:/prometheus
     ports:
-      - "9090:9090"
-
+    - 127.0.0.1:9090:9090
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
   pushgateway:
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://127.0.0.1:9091/-/ready
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
     image: prom/pushgateway:v1.7.0
     ports:
-      - "9091:9091"
-
+    - 127.0.0.1:9091:9091
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   grafana:
     image: grafana/grafana:10.4.2
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD}
     volumes:
-      - ../observability/grafana/provisioning:/etc/grafana/provisioning
-      - ../observability/grafana/dashboards:/var/lib/grafana/dashboards
+    - ../observability/grafana/provisioning:/etc/grafana/provisioning
+    - ../observability/grafana/dashboards:/var/lib/grafana/dashboards
+    - grafana_data:/var/lib/grafana
     ports:
-      - "127.0.0.1:${GRAFANA_PORT:-3301}:3000"
-
+    - 127.0.0.1:${GRAFANA_PORT:-3301}:3000
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://localhost:3000/api/health
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
+      prometheus:
+        condition: service_healthy
   loki:
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://127.0.0.1:3100/ready
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
     image: grafana/loki:2.9.8
-    command: ["-config.file=/etc/loki/loki-config.yml"]
+    command:
+    - -config.file=/etc/loki/loki-config.yml
     volumes:
-      - ../observability/loki-config.yml:/etc/loki/loki-config.yml:ro
+    - ../observability/loki-config.yml:/etc/loki/loki-config.yml:ro
+    - loki_data:/tmp/loki
     ports:
-      - "3100:3100"
-
+    - 127.0.0.1:3100:3100
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
   tempo:
+    healthcheck:
+      test:
+      - CMD
+      - wget
+      - -q
+      - -O
+      - /dev/null
+      - http://127.0.0.1:3200/ready
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
     image: grafana/tempo:2.4.1
-    command: ["-config.file=/etc/tempo/tempo.yml"]
+    command:
+    - -config.file=/etc/tempo/tempo.yml
     volumes:
-      - ../observability/tempo.yml:/etc/tempo/tempo.yml:ro
+    - ../observability/tempo.yml:/etc/tempo/tempo.yml:ro
+    - tempo_data:/tmp/tempo
     ports:
-      - "3200:3200"
-      - "4317:4317"
-
+    - 127.0.0.1:3200:3200
+    - 127.0.0.1:4317:4317
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    depends_on:
+      storage-init:
+        condition: service_completed_successfully
   otel-collector:
     image: otel/opentelemetry-collector:0.97.0
-    command: ["--config=/etc/otel-collector.yml"]
+    command:
+    - --config=/etc/otel-collector.yml
     volumes:
-      - ../observability/otel-collector.yml:/etc/otel-collector.yml:ro
+    - ../observability/otel-collector.yml:/etc/otel-collector.yml:ro
     ports:
-      - "4318:4318"
-      - "8888:8888"
-
+    - 127.0.0.1:4318:4318
+    - 127.0.0.1:8888:8888
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   promtail:
+    healthcheck:
+      test:
+      - CMD
+      - bash
+      - -ec
+      - 'exec 3<>/dev/tcp/127.0.0.1/9080; printf "GET /metrics HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r response
+        <&3; [[ "$$response" == *" 200 "* ]]'
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
     image: grafana/promtail:2.9.8
-    command: ["-config.file=/etc/promtail/promtail.yml"]
+    command:
+    - -config.file=/etc/promtail/promtail.yml
     volumes:
-      - ../observability/promtail.yml:/etc/promtail/promtail.yml:ro
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    - ../observability/promtail.yml:/etc/promtail/promtail.yml:ro
+    - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    - promtail_positions:/tmp
     ports:
-      - "9080:9080"
+    - 127.0.0.1:9080:9080
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+  storage-init:
+    image: alpine/helm:3.17.3@sha256:d899e6316789fec04ee95300a18e454b7942539cbb3d89bde3e0655d6ca2e895
+    user: 0:0
+    entrypoint:
+    - /bin/sh
+    - -ec
+    command:
+    - chown -R 10001:10001 /loki /tempo; chown -R 472:472 /grafana; chown -R 65534:65534 /prometheus
+    volumes:
+    - loki_data:/loki
+    - tempo_data:/tempo
+    - grafana_data:/grafana
+    - prometheus_data:/prometheus
+    restart: 'no'
+    cpus: 1
+    mem_limit: 128m
+    security_opt:
+    - no-new-privileges:true
+name: medicalcare-observability
+volumes:
+  grafana_data: null
+  loki_data: null
+  tempo_data: null
+  prometheus_data: null
+  promtail_positions: null

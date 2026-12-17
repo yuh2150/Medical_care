@@ -13,7 +13,7 @@ from PIL import Image
 from medical_ai.api.api.inference import router
 from medical_ai.api.dependencies.auth import get_auth_settings
 from medical_ai.ml.application.predict_image import PredictImage
-from medical_ai.ml.components.model_packager import _Ham10000PyFuncModel
+from medical_ai.ml.components.model_packager import ScinPyFuncModel
 from medical_ai.ml.domain.models import ImageInput, ModelIdentity, PredictionResult, ResolvedImage
 from medical_ai.ml.domain.skin_models import SkinAnalysisResult
 from medical_ai.ml.infrastructure.mlflow_registry import MlflowModelResolver
@@ -50,10 +50,12 @@ class RecordingPredictor:
         assert Path(image.local_path).exists()
         self.paths.append(image.local_path)
         return PredictionResult(
-            predicted_class="mel",
+            predicted_class="ECZEMA",
             confidence=0.9,
-            probabilities={"mel": 0.9, "nv": 0.1},
-            model=ModelIdentity(name="ham10000-vit", uri="models:/ham10000-vit@champion", version="7", alias="champion"),
+            probabilities={"ECZEMA": 0.9, "URTICARIA": 0.1},
+            model=ModelIdentity(
+                name="scin-efficientnet-b0", uri="models:/scin-efficientnet-b0@champion", version="7", alias="champion"
+            ),
             request_id=request_id,
         )
 
@@ -63,7 +65,7 @@ def test_predict_image_supports_image_bytes_and_audit_metadata():
     result = PredictImage(predictor=predictor, object_store=MemoryStore()).execute(
         ImageInput.from_bytes(image_bytes(), filename="lesion.png"), request_id="req-1"
     )
-    assert result.predicted_class == "mel"
+    assert result.predicted_class == "ECZEMA"
     assert result.model.version == "7"
     assert result.request_id == "req-1"
 
@@ -85,50 +87,52 @@ def test_predict_image_rejects_invalid_image_bytes():
 
 
 def test_mlflow_result_normalization_returns_probabilities_and_model_audit_data():
-    raw = pd.DataFrame([{"pred_label": "mel", "prob_mel": 0.8, "prob_nv": 0.2}])
+    raw = pd.DataFrame([{"pred_label": "ECZEMA", "prob_ECZEMA": 0.8, "prob_URTICARIA": 0.2}])
     result = MlflowPyfuncPredictor._normalize_result(
         raw,
-        identity=ModelIdentity(name="ham10000-vit", uri="models:/ham10000-vit@champion", version="12", alias="champion"),
+        identity=ModelIdentity(
+            name="scin-efficientnet-b0", uri="models:/scin-efficientnet-b0@champion", version="12", alias="champion"
+        ),
         request_id="req-2",
         duration_ms=4.0,
     )
-    assert result.predicted_class == "mel"
+    assert result.predicted_class == "ECZEMA"
     assert result.confidence == 0.8
-    assert result.probabilities == {"mel": 0.8, "nv": 0.2}
+    assert result.probabilities == {"ECZEMA": 0.8, "URTICARIA": 0.2}
     assert result.model.version == "12"
 
 
-def test_pyfunc_uses_logits_when_transformer_returns_model_output(tmp_path):
+def test_pyfunc_uses_efficientnet_tensor_logits(tmp_path):
     image_path = tmp_path / "fixture.png"
     image_path.write_bytes(image_bytes())
-    pyfunc = _Ham10000PyFuncModel()
+    pyfunc = ScinPyFuncModel()
     pyfunc._image_loader = Image
     pyfunc.transforms = lambda _: torch.zeros(3, 2, 2)
-    pyfunc.class_labels = ["nv", "mel"]
+    pyfunc.class_labels = ["URTICARIA", "ECZEMA"]
 
     class Model:
         def eval(self):
             return self
 
         def __call__(self, tensor):
-            return SimpleNamespace(logits=torch.tensor([[0.0, 2.0]]))
+            return torch.tensor([[0.0, 2.0]])
 
     pyfunc.model = Model()
     output = pyfunc.predict(None, pd.DataFrame({"image_path": [str(image_path)]}))
-    assert output.loc[0, "pred_label"] == "mel"
-    assert output.loc[0, "prob_mel"] > output.loc[0, "prob_nv"]
+    assert output.loc[0, "pred_label"] == "ECZEMA"
+    assert output.loc[0, "prob_ECZEMA"] > output.loc[0, "prob_URTICARIA"]
 
 
 def test_explicit_model_uri_resolves_without_a_second_registry():
     identity = MlflowModelResolver().resolve(
-        model_uri="runs:/run-123/pyfunc_model", model_name="ham10000-vit", model_alias="champion"
+        model_uri="runs:/run-123/pyfunc_model", model_name="scin-efficientnet-b0", model_alias="champion"
     )
     assert identity.uri == "runs:/run-123/pyfunc_model"
     assert identity.alias == "champion"
 
 
 def test_predictor_reuses_cached_model_for_same_resolved_identity():
-    identity = ModelIdentity(name="ham10000-vit", uri="runs:/run-1/model", version="1", alias="champion")
+    identity = ModelIdentity(name="scin-efficientnet-b0", uri="runs:/run-1/model", version="1", alias="champion")
 
     class Resolver:
         def resolve(self, **kwargs):
@@ -153,7 +157,7 @@ def test_api_predict_route_uses_predict_image_application_service(monkeypatch):
     app.include_router(router)
     response = TestClient(app).post("/v1/predict", files={"file": ("lesion.png", image_bytes(), "image/png")})
     assert response.status_code == 200
-    assert response.json()["predicted_class"] == "mel"
+    assert response.json()["predicted_class"] == "ECZEMA"
     get_auth_settings.cache_clear()
 
 
@@ -162,14 +166,16 @@ def test_api_predict_returns_opaque_ids_and_no_internal_model_uri(monkeypatch):
     get_auth_settings.cache_clear()
     store = MemoryStore()
     prediction = PredictionResult(
-        predicted_class="mel",
+        predicted_class="ECZEMA",
         confidence=0.8,
         raw_model_score=0.8,
         status="ABSTAINED",
         abstained=True,
         calibration_status="CALIBRATION_UNAVAILABLE",
         model=ModelIdentity(
-            name="ham10000-vit", uri="D:/private/model_best.pt", version="hash-prefix",
+            name="scin-efficientnet-b0",
+            uri="D:/private/model_best.pt",
+            version="hash-prefix",
         ),
     )
 
@@ -177,9 +183,13 @@ def test_api_predict_returns_opaque_ids_and_no_internal_model_uri(monkeypatch):
         @staticmethod
         def analyze(**_kwargs):
             return SkinAnalysisResult(
-                inference_id="opaque-inference", status="ABSTAINED", prediction=prediction,
-                gradcam_artifact_id="a" * 32, explanation_status="AVAILABLE",
-                requires_review=True, warnings=("not a diagnosis",),
+                inference_id="opaque-inference",
+                status="ABSTAINED",
+                prediction=prediction,
+                gradcam_artifact_id="a" * 32,
+                explanation_status="AVAILABLE",
+                requires_review=True,
+                warnings=("not a diagnosis",),
             )
 
     app = FastAPI()
@@ -190,7 +200,8 @@ def test_api_predict_returns_opaque_ids_and_no_internal_model_uri(monkeypatch):
     )
     app.include_router(router)
     response = TestClient(app).post(
-        "/v1/predict", files={"file": ("lesion.png", image_bytes(), "image/png")},
+        "/v1/predict",
+        files={"file": ("lesion.png", image_bytes(), "image/png")},
     )
     payload = response.json()
     assert response.status_code == 200
@@ -199,3 +210,23 @@ def test_api_predict_returns_opaque_ids_and_no_internal_model_uri(monkeypatch):
     assert payload["calibrated_confidence"] is None
     assert "model_uri" not in str(payload)
     get_auth_settings.cache_clear()
+
+
+def test_mlflow_normalization_preserves_skin_research_abstention():
+    from medical_ai.ml.infrastructure.pytorch_predictor import MlflowPyfuncPredictor
+
+    result = MlflowPyfuncPredictor._normalize_result(
+        {
+            "pred_label": "ECZEMA",
+            "pred_confidence": 0.8,
+            "prob_ECZEMA": 0.8,
+            "status": "ABSTAINED",
+            "calibration_status": "CALIBRATION_UNAVAILABLE",
+        },
+        identity=ModelIdentity(name="scin-efficientnet-b0", uri="research-only"),
+        request_id="contract",
+        duration_ms=1,
+    )
+    assert result.status == "ABSTAINED" and result.abstained
+    assert result.calibrated_confidence is None
+    assert result.abstention_reasons == ("MODEL_NOT_QUALIFIED",)

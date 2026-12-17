@@ -1,0 +1,37 @@
+dataset: SKIN22
+seed: 42
+architecture: efficientnet_b0
+input_size: 224
+model:
+  binary_head: false
+data:
+  source: artifacts/skin22/kagglehub/datasets/pacificrm/skindiseasedataset/versions/6
+  provenance: artifacts/skin22/source
+  dataset: artifacts/skin22/prepared-v1
+  minimum_cases_per_class: 30
+training:
+  device: cuda
+  batch_size: 64
+  num_workers: 4
+  cpu_threads: 4
+  epochs: 50
+  head_epochs: 5
+  fine_tune_epochs: 45
+  patience: 8
+  learning_rate: 0.0001
+  classifier_learning_rate: 0.001
+  weight_decay: 0.01
+  label_smoothing: 0.05
+  amp: true
+  pretrained: true
+  smoke_steps: 2
+  imbalance: weighted_cross_entropy
+mlflow:
+  enabled: true
+  tracking_uri: sqlite:///artifacts/skin22/mlflow.db
+  experiment: skin22-research
+release:
+  automatic_promotion: false
+  independent_clinical_review_required: true
+  upstream_rights_review_required: true
+  external_ood_review_required: true

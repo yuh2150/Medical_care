@@ -6,14 +6,16 @@ import numpy as np
 import torch
 
 
-def _validate(logits: np.ndarray, labels: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def _validate(
+    logits: np.ndarray, labels: np.ndarray, *, require_class_coverage: bool = True
+) -> tuple[np.ndarray, np.ndarray]:
     logits = np.asarray(logits, dtype=np.float64)
     labels = np.asarray(labels, dtype=np.int64)
     if logits.ndim != 2 or labels.ndim != 1 or len(logits) != len(labels) or len(labels) == 0:
         raise ValueError("Calibration logits and labels have incompatible shapes")
     if not np.isfinite(logits).all() or labels.min() < 0 or labels.max() >= logits.shape[1]:
         raise ValueError("Calibration inputs contain invalid values")
-    if len(labels) < logits.shape[1] * 2 or set(labels.tolist()) != set(range(logits.shape[1])):
+    if require_class_coverage and (np.bincount(labels, minlength=logits.shape[1]) < 2).any():
         raise ValueError("Calibration set must contain every class and at least two rows per class")
     return logits, labels
 
@@ -27,9 +29,11 @@ def probabilities(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
     return exp / exp.sum(axis=1, keepdims=True)
 
 
-def calibration_metrics(logits: np.ndarray, labels: np.ndarray, *, temperature: float = 1.0,
-                        bins: int = 15) -> dict[str, float]:
-    logits, labels = _validate(logits, labels)
+def calibration_metrics(
+    logits: np.ndarray, labels: np.ndarray, *, temperature: float = 1.0, bins: int = 15
+) -> dict[str, float]:
+    # Evaluating a frozen calibration on a subgroup does not fit parameters and need not contain every class.
+    logits, labels = _validate(logits, labels, require_class_coverage=False)
     probs = probabilities(logits, temperature)
     confidence = probs.max(axis=1)
     correct = probs.argmax(axis=1) == labels

@@ -4,5 +4,10 @@ services:
       - ${RAG_DEMO_RUNTIME_DIR:?Prepare demo staging}/core.env
       - ${RAG_DEMO_RUNTIME_DIR:?Prepare demo staging}/documents-core.env
   gateway:
+    networks: [default, edge, rag-staging]
     volumes:
       - ../../.cache/litellm-staging/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+networks:
+  rag-staging:
+    external: true
+    name: medicalcare-rag-staging

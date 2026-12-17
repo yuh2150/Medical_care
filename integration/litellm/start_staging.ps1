@@ -35,4 +35,8 @@ if (Test-Path -LiteralPath .cache/care-staging/chat.env) {
 & docker compose --env-file .cache/care-staging/runtime.env --env-file .cache/litellm-staging/compose.env @chatComposeEnv `
     -f ai-agent/staging/compose.yml -f integration/litellm/staging.override.yaml up -d --build --wait
 if ($LASTEXITCODE -ne 0) { throw 'FE/Core/Care staging startup failed' }
+docker exec medicalcare-staging-gateway-1 nginx -t
+if ($LASTEXITCODE -ne 0) { throw 'Core proxy configuration invalid' }
+docker exec medicalcare-staging-gateway-1 nginx -s reload
+if ($LASTEXITCODE -ne 0) { throw 'Core proxy reload failed' }
 Write-Output 'Staging started: synthetic FAQ RAG enabled; clinical/training disabled. No DAG triggered.'

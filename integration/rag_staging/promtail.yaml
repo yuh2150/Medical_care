@@ -5,6 +5,16 @@ positions:
 clients:
   - url: http://loki:3100/loki/api/v1/push
 scrape_configs:
+  - job_name: ai-api-audit
+    static_configs:
+      - targets: [localhost]
+        labels:
+          job: ai-api-audit
+          __path__: /logs/ai-api/*.log
+      - targets: [localhost]
+        labels:
+          job: ingestion-api-audit
+          __path__: /logs/ingestion-api/*.log
   - job_name: rag-api
     static_configs:
       - targets: [localhost]

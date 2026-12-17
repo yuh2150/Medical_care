@@ -51,7 +51,7 @@ jobs:
           src/medical_ai/api/api/agents.py src/medical_ai/api/api/inference.py src/medical_ai/api/api/internal.py
           src/medical_ai/api/api/rag.py src/medical_ai/api/schemas/agents.py src/medical_ai/api/dependencies
           src/medical_ai/bootstrap src/medical_ai/application src/medical_ai/domain src/medical_ai/ml/domain
-          src/medical_ai/ml/application src/medical_ai/ml/infrastructure src/medical_ai/workers/worker.py
+          src/medical_ai/ml/application src/medical_ai/ml/infrastructure src/medical_ai/ml/skin src/medical_ai/workers/worker.py
           src/medical_ai/care_agent src/airflow_tasks src/medical_ai/orchestration src/medical_ai/rag/orchestration
           src/medical_ai/platform/observability/rag_ingestion.py tests airflow ai-agent/staging integration/rag_staging
           src/medical_ai/rag/infrastructure/embeddings src/medical_ai/rag/infrastructure/llm

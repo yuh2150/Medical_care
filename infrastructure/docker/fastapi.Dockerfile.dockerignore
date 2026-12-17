@@ -14,3 +14,14 @@ notebooks
 actions-runner
 temp
 trash
+**/node_modules
+**/.next
+**/.git
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.ipynb
+**/*.pt
+**/*.onnx
+**/*.log

@@ -7,7 +7,24 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from medical_ai.rag.application.ports import CandidateRerankerPort, DenseRetrieverPort, SparseRetrieverPort
-from medical_ai.rag.domain.models import ProcessedQuery, RetrievalCandidate, RetrievalFilters
+from medical_ai.rag.domain.models import ProcessedQuery, RetrievalCandidate, RetrievalFilters, RetrievedChunk
+
+_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
+        "what", "when", "where", "which", "who", "how", "why", "can", "could", "would",
+        "should", "does", "did", "have", "has", "had", "into", "about", "your", "their",
+        "của", "cho", "với", "này", "những", "các", "được", "trong", "khi", "nào",
+    }
+)
+
+
+def _content_tokens(text: str) -> set[str]:
+    return {
+        tok
+        for tok in re.findall(r"[a-zA-Z0-9À-ỹ]{3,}", text.casefold())
+        if tok not in _STOPWORDS
+    }
 
 
 class QueryProcessor:
@@ -74,14 +91,38 @@ class NoopCandidateReranker(CandidateRerankerPort):
 
 
 class RelevanceGate:
-    def __init__(self, *, enabled: bool = True, threshold: float | None = None, min_candidates: int = 0) -> None:
+    def __init__(
+        self,
+        *,
+        enabled: bool = True,
+        threshold: float | None = None,
+        min_candidates: int = 0,
+        min_term_overlap: int = 0,
+    ) -> None:
         self._enabled, self._threshold, self._min_candidates = enabled, threshold, min_candidates
+        self._min_term_overlap = max(0, int(min_term_overlap))
 
     def apply(self, candidates: list[RetrievalCandidate]) -> list[RetrievalCandidate]:
         if not self._enabled or self._threshold is None:
             return candidates
         accepted = [item for item in candidates if (item.reranker_score if item.reranker_score is not None else float("-inf")) >= self._threshold]
         return accepted if len(accepted) >= self._min_candidates else candidates[: self._min_candidates]
+
+    def apply_retrieved(self, contexts: list[RetrievedChunk], *, query: str) -> list[RetrievedChunk]:
+        if not self._enabled:
+            return contexts
+        query_tokens = _content_tokens(query)
+        accepted: list[RetrievedChunk] = []
+        for item in contexts:
+            if self._threshold is not None and item.score < self._threshold:
+                continue
+            if self._min_term_overlap > 0 and query_tokens:
+                text = item.chunk.text if hasattr(item, "chunk") else str(item)
+                chunk_tokens = _content_tokens(text)
+                if len(query_tokens.intersection(chunk_tokens)) < self._min_term_overlap:
+                    continue
+            accepted.append(item)
+        return accepted
 
 
 class ContextBuilder:

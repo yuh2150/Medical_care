@@ -5,24 +5,94 @@ services:
     environment:
       POSTGRES_PASSWORD: ${STAGING_ACCESS_SECRET:?Use staging-only random secret}
       POSTGRES_DB: source
-    tmpfs: [/var/lib/postgresql/data]
+    tmpfs:
+    - /var/lib/postgresql/data
     healthcheck:
-      test: [CMD-SHELL, 'pg_isready -U postgres -d source']
+      test:
+      - CMD-SHELL
+      - pg_isready -U postgres -d source
       interval: 2s
       retries: 30
+      timeout: 5s
+    restart: 'no'
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
   minio:
-    image: minio/minio:latest
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     command: server /data
     environment:
       MINIO_ROOT_USER: recovery-drill
       MINIO_ROOT_PASSWORD: ${STAGING_ACCESS_SECRET:?Use staging-only random secret}
-    tmpfs: [/data]
-    ports: ['127.0.0.1:19090:9000']
+    tmpfs:
+    - /data
+    ports:
+    - 127.0.0.1:19092:9000
+    restart: 'no'
+    cpus: 1
+    mem_limit: 512m
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck:
+      test:
+      - CMD
+      - curl
+      - -fsS
+      - http://localhost:9000/minio/health/ready
+      interval: 10s
+      timeout: 5s
+      retries: 10
   vectors-source:
     image: qdrant/qdrant:v1.13.6
-    tmpfs: [/qdrant/storage]
-    ports: ['127.0.0.1:16333:6333']
+    tmpfs:
+    - /qdrant/storage
+    ports:
+    - 127.0.0.1:16333:6333
+    restart: 'no'
+    cpus: 1
+    mem_limit: 1g
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck: &id001
+      test:
+      - CMD
+      - bash
+      - -ec
+      - 'exec 3<>/dev/tcp/127.0.0.1/6333; printf "GET /readyz HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r response <&3;
+        [[ "$$response" == *" 200 "* ]]'
+      interval: 10s
+      timeout: 5s
+      retries: 10
   vectors-target:
     image: qdrant/qdrant:v1.13.6
-    tmpfs: [/qdrant/storage]
-    ports: ['127.0.0.1:16334:6333']
+    tmpfs:
+    - /qdrant/storage
+    ports:
+    - 127.0.0.1:16334:6333
+    restart: 'no'
+    cpus: 1
+    mem_limit: 1g
+    security_opt:
+    - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    healthcheck: *id001
